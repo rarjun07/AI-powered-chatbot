@@ -14,7 +14,9 @@ async function request(path, { token, body, ...options } = {}) {
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     const detail = typeof data?.detail === 'string' ? data.detail : `Request failed (${response.status}).`;
-    throw new Error(detail);
+    const error = new Error(detail);
+    error.status = response.status;
+    throw error;
   }
   return data;
 }
@@ -22,6 +24,9 @@ async function request(path, { token, body, ...options } = {}) {
 export const api = {
   authenticate(mode, credentials) {
     return request(`/auth/${mode}`, { method: 'POST', body: credentials });
+  },
+  getCurrentUser(token) {
+    return request('/auth/me', { token });
   },
   listConversations(token) {
     return request('/conversations', { token });

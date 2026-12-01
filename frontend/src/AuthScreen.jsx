@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from './api.js';
 
-export default function AuthScreen({ onAuthenticated }) {
+export default function AuthScreen({ initialNotice = '', onAuthenticated }) {
   const [mode, setMode] = useState('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -37,6 +37,7 @@ export default function AuthScreen({ onAuthenticated }) {
         <p className="auth-subtitle">
           {isRegistering ? 'Start a conversation with your AI assistant.' : 'Sign in to pick up where your ideas begin.'}
         </p>
+        {initialNotice && <p className="auth-notice" role="status">{initialNotice}</p>}
         <form className="auth-form" onSubmit={handleSubmit}>
           <label htmlFor="email">Email address</label>
           <input

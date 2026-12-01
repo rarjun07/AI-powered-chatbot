@@ -34,6 +34,15 @@ export default function ChatWorkspace({ token, user, onLogout }) {
   const [isLoadingHistory, setIsLoadingHistory] = useState(true);
   const [isSending, setIsSending] = useState(false);
   const transcriptRef = useRef(null);
+  const historyRequestId = useRef(0);
+
+  function handleRequestError(requestError) {
+    if (requestError.status === 401) {
+      onLogout('Your session expired. Sign in again to continue.');
+      return;
+    }
+    setError(requestError.message);
+  }
 
   async function refreshConversations() {
     const items = await api.listConversations(token);
@@ -42,10 +51,35 @@ export default function ChatWorkspace({ token, user, onLogout }) {
 
   useEffect(() => {
     let isCurrent = true;
-    api.listConversations(token)
-      .then((items) => { if (isCurrent) setConversations(items); })
-      .catch((requestError) => { if (isCurrent) setError(requestError.message); })
-      .finally(() => { if (isCurrent) setIsLoadingHistory(false); });
+    const requestId = ++historyRequestId.current;
+
+    async function restoreLatestConversation() {
+      setIsLoadingHistory(true);
+      try {
+        const items = await api.listConversations(token);
+        if (!isCurrent || requestId !== historyRequestId.current) return;
+        setConversations(items);
+
+        const latest = items[0];
+        if (!latest) {
+          setActiveId(null);
+          setActiveTitle('New conversation');
+          setMessages([]);
+          return;
+        }
+
+        setActiveId(latest.id);
+        setActiveTitle(latest.title);
+        const detail = await api.getConversation(token, latest.id);
+        if (isCurrent && requestId === historyRequestId.current) setMessages(detail.messages);
+      } catch (requestError) {
+        if (isCurrent && requestId === historyRequestId.current) handleRequestError(requestError);
+      } finally {
+        if (isCurrent && requestId === historyRequestId.current) setIsLoadingHistory(false);
+      }
+    }
+
+    void restoreLatestConversation();
     return () => { isCurrent = false; };
   }, [token]);
 
@@ -56,6 +90,8 @@ export default function ChatWorkspace({ token, user, onLogout }) {
   }, [messages, isSending]);
 
   function startNewConversation() {
+    historyRequestId.current += 1;
+    setIsLoadingHistory(false);
     setActiveId(null);
     setActiveTitle('New conversation');
     setMessages([]);
@@ -63,6 +99,7 @@ export default function ChatWorkspace({ token, user, onLogout }) {
   }
 
   async function openConversation(conversation) {
+    const requestId = ++historyRequestId.current;
     setError('');
     setActiveId(conversation.id);
     setActiveTitle(conversation.title);
@@ -70,11 +107,11 @@ export default function ChatWorkspace({ token, user, onLogout }) {
     setIsLoadingHistory(true);
     try {
       const detail = await api.getConversation(token, conversation.id);
-      setMessages(detail.messages);
+      if (requestId === historyRequestId.current) setMessages(detail.messages);
     } catch (requestError) {
-      setError(requestError.message);
+      if (requestId === historyRequestId.current) handleRequestError(requestError);
     } finally {
-      setIsLoadingHistory(false);
+      if (requestId === historyRequestId.current) setIsLoadingHistory(false);
     }
   }
 
@@ -101,12 +138,13 @@ export default function ChatWorkspace({ token, user, onLogout }) {
       setMessages((current) => [...current, turn.user_message, turn.assistant_message]);
       try {
         await refreshConversations();
-      } catch {
-        setError('Your reply was saved, but the conversation list could not refresh.');
+      } catch (requestError) {
+        if (requestError.status === 401) handleRequestError(requestError);
+        else setError('Your reply was saved, but the conversation list could not refresh.');
       }
     } catch (requestError) {
       if (!savedTurn) setInput(content);
-      setError(requestError.message);
+      handleRequestError(requestError);
     } finally {
       setIsSending(false);
     }
@@ -150,7 +188,7 @@ export default function ChatWorkspace({ token, user, onLogout }) {
         <div className="sidebar-account">
           <div className="account-avatar" aria-hidden="true">{user.email.slice(0, 1).toUpperCase()}</div>
           <span className="account-email" title={user.email}>{user.email}</span>
-          <button aria-label="Sign out" className="logout-button" onClick={onLogout} title="Sign out" type="button">↪</button>
+          <button aria-label="Sign out" className="logout-button" onClick={() => onLogout()} title="Sign out" type="button">↪</button>
         </div>
       </aside>
 

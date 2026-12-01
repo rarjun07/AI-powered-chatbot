@@ -38,11 +38,11 @@ npm install
 npm run dev
 ```
 
-Vite will print the local URL for the app. The React app signs in or creates an account, then connects to the protected FastAPI chat endpoints. The access token stays in memory for this checkpoint; session persistence is planned for Day 5. Set `VITE_API_BASE_URL` only if the API is hosted somewhere other than `http://localhost:8000/api`.
+Vite will print the local URL for the app. The React app signs in or creates an account, then connects to the protected FastAPI chat endpoints. The access token is kept in browser `sessionStorage`, validated on reload, and removed on sign-out or expiry. The most recent saved conversation reopens when the session is restored. Set `VITE_API_BASE_URL` only if the API is hosted somewhere other than `http://localhost:8000/api`.
 
-## Day 4 frontend
+## Frontend
 
-The chat screen can create conversations, load saved conversation messages, and send a message to the AI endpoint. Since the backend endpoints are protected, this checkpoint includes the sign-in/sign-up screen needed to connect; the token is cleared when the page reloads or the user signs out.
+The chat screen can create conversations, load saved conversation messages, and send a message to the AI endpoint. It includes sign-in/sign-up for the protected API, restores a valid session on page reload, and reopens the latest saved conversation.
 
 ## Backend API
 
