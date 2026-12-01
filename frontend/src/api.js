@@ -38,6 +38,10 @@ export const api = {
   authenticate(mode, credentials) {
     return request(`/auth/${mode}`, { method: 'POST', body: credentials });
   },
+  liveConversationUrl(id) {
+    const websocketBase = API_BASE_URL.replace(/^http:/, 'ws:').replace(/^https:/, 'wss:');
+    return `${websocketBase}/conversations/${id}/live`;
+  },
   getCurrentUser(token) {
     return request('/auth/me', { token });
   },

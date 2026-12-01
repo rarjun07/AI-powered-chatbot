@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from pydantic import BaseModel, Field, field_validator
 
 from app.schemas.conversation import MessageRead
@@ -18,3 +20,7 @@ class SendMessageRequest(BaseModel):
 class ChatTurnResponse(BaseModel):
     user_message: MessageRead
     assistant_message: MessageRead
+
+
+class SendLiveMessageRequest(SendMessageRequest):
+    request_id: UUID | None = None

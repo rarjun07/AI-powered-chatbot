@@ -15,33 +15,40 @@ bearer_scheme = HTTPBearer(auto_error=False)
 DatabaseSession = Annotated[Session, Depends(get_db)]
 
 
-def get_current_user(
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
-    db: DatabaseSession,
-) -> User:
+def get_user_from_token(token: str, db: Session) -> User:
     unauthorized = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="A valid bearer token is required.",
         headers={"WWW-Authenticate": "Bearer"},
     )
-    if credentials is None:
-        raise unauthorized
-
     settings = get_settings()
     try:
         payload = jwt.decode(
-            credentials.credentials,
+            token,
             settings.jwt_secret_key,
             algorithms=[settings.jwt_algorithm],
         )
         user_id = UUID(payload["sub"])
-    except (InvalidTokenError, KeyError, ValueError):
+    except (InvalidTokenError, KeyError, TypeError, ValueError):
         raise unauthorized from None
 
     user = db.get(User, user_id)
     if user is None:
         raise unauthorized
     return user
+
+
+def get_current_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+    db: DatabaseSession,
+) -> User:
+    if credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="A valid bearer token is required.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return get_user_from_token(credentials.credentials, db)
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]

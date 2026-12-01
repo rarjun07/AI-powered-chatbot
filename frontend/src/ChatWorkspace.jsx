@@ -6,6 +6,15 @@ function formatDate(value) {
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
+function createRequestId() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (character) => {
+    const random = Math.floor(Math.random() * 16);
+    const value = character === 'x' ? random : ((random & 0x3) | 0x8);
+    return value.toString(16);
+  });
+}
+
 function Message({ message }) {
   const isAssistant = message.role === 'assistant';
   return (
@@ -35,9 +44,11 @@ export default function ChatWorkspace({ token, user, onLogout }) {
   const [hasOlderMessages, setHasOlderMessages] = useState(false);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [liveStatus, setLiveStatus] = useState('offline');
   const transcriptRef = useRef(null);
   const historyRequestId = useRef(0);
   const scrollAnchorRef = useRef(null);
+  const liveSocketRef = useRef(null);
 
   function handleRequestError(requestError) {
     if (requestError.status === 401) {
@@ -51,6 +62,211 @@ export default function ChatWorkspace({ token, user, onLogout }) {
     const items = await api.listConversations(token);
     setConversations(items);
   }
+
+  function appendTurn(turn) {
+    const additions = [turn.user_message, turn.assistant_message];
+    setMessages((current) => {
+      const byId = new Map(current.map((message) => [message.id, message]));
+      additions.forEach((message) => byId.set(message.id, message));
+      return [...byId.values()].sort((left, right) => (
+        new Date(left.created_at).getTime() - new Date(right.created_at).getTime()
+      ));
+    });
+  }
+
+  function disconnectLiveSocket() {
+    const state = liveSocketRef.current;
+    liveSocketRef.current = null;
+    if (state?.connectTimeoutId) window.clearTimeout(state.connectTimeoutId);
+    if (state?.pending) {
+      const error = new Error('Live chat connection closed.');
+      error.sent = state.pending.sent;
+      state.pending.reject(error);
+      state.pending = null;
+    }
+    if (state && state.socket.readyState < WebSocket.CLOSING) {
+      state.socket.close(1000, 'Conversation changed.');
+    }
+    setLiveStatus('offline');
+  }
+
+  function connectToConversation(conversationId) {
+    const current = liveSocketRef.current;
+    if (current?.conversationId === conversationId) {
+      if (current.ready) return Promise.resolve();
+      return current.readyPromise;
+    }
+    if (current) disconnectLiveSocket();
+
+    let resolveReady;
+    let rejectReady;
+    const readyPromise = new Promise((resolve, reject) => {
+      resolveReady = resolve;
+      rejectReady = reject;
+    });
+    let socket;
+    try {
+      socket = new WebSocket(api.liveConversationUrl(conversationId));
+    } catch {
+      const error = new Error('Could not open the live chat connection.');
+      error.beforeSend = true;
+      rejectReady(error);
+      setLiveStatus('offline');
+      return readyPromise;
+    }
+
+    const state = {
+      conversationId,
+      socket,
+      ready: false,
+      readyPromise,
+      resolveReady,
+      rejectReady,
+      pending: null,
+      connectTimeoutId: null,
+    };
+    liveSocketRef.current = state;
+    setLiveStatus('connecting');
+
+    socket.addEventListener('open', () => {
+      try {
+        socket.send(JSON.stringify({ type: 'authenticate', token }));
+      } catch {
+        const error = new Error('Could not authenticate the live chat connection.');
+        error.beforeSend = true;
+        state.rejectReady(error);
+        socket.close();
+      }
+    });
+
+    socket.addEventListener('message', (event) => {
+      let packet;
+      try {
+        packet = JSON.parse(event.data);
+      } catch {
+        return;
+      }
+      if (packet.type === 'ready') {
+        state.ready = true;
+        if (state.connectTimeoutId) window.clearTimeout(state.connectTimeoutId);
+        setLiveStatus('live');
+        state.resolveReady();
+        return;
+      }
+      if (packet.type === 'message' && packet.data) {
+        appendTurn(packet.data);
+        if (state.pending?.requestId === packet.request_id) {
+          const pending = state.pending;
+          state.pending = null;
+          window.clearTimeout(pending.timeoutId);
+          pending.resolve(packet.data);
+        }
+        return;
+      }
+      if (packet.type === 'error') {
+        const error = new Error(packet.detail || 'The live chat request failed.');
+        error.status = packet.status;
+        error.definitive = true;
+        if (state.pending) {
+          const pending = state.pending;
+          state.pending = null;
+          window.clearTimeout(pending.timeoutId);
+          pending.reject(error);
+        } else {
+          setError(error.message);
+        }
+      }
+    });
+
+    socket.addEventListener('error', () => {
+      const error = new Error('The live chat connection is unavailable.');
+      error.beforeSend = !state.ready;
+      if (liveSocketRef.current === state) liveSocketRef.current = null;
+      setLiveStatus('offline');
+      if (!state.ready) state.rejectReady(error);
+      if (state.pending) {
+        error.sent = state.pending.sent;
+        const pending = state.pending;
+        state.pending = null;
+        window.clearTimeout(pending.timeoutId);
+        pending.reject(error);
+      }
+    });
+
+    socket.addEventListener('close', (event) => {
+      if (state.connectTimeoutId) window.clearTimeout(state.connectTimeoutId);
+      const error = new Error('The live chat connection closed.');
+      error.beforeSend = !state.ready;
+      if (event.code === 4401) error.status = 401;
+      if (event.code === 4403) error.status = 403;
+      if (liveSocketRef.current === state) liveSocketRef.current = null;
+      setLiveStatus('offline');
+      if (!state.ready) state.rejectReady(error);
+      if (state.pending) {
+        error.sent = state.pending.sent;
+        const pending = state.pending;
+        state.pending = null;
+        window.clearTimeout(pending.timeoutId);
+        pending.reject(error);
+      }
+      if (event.code === 4401) onLogout('Your session expired. Sign in again to continue.');
+      if (event.code === 4403) setError('You no longer have access to this conversation.');
+    });
+
+    state.connectTimeoutId = window.setTimeout(() => {
+      if (state.ready) return;
+      const error = new Error('The live chat connection timed out.');
+      error.beforeSend = true;
+      state.rejectReady(error);
+      socket.close();
+    }, 10000);
+
+    return readyPromise;
+  }
+
+  async function sendLiveMessage(conversationId, content) {
+    await connectToConversation(conversationId);
+    const state = liveSocketRef.current;
+    if (!state?.ready || state.socket.readyState !== WebSocket.OPEN) {
+      const error = new Error('The live chat connection is not ready.');
+      error.beforeSend = true;
+      throw error;
+    }
+
+    const requestId = createRequestId();
+    return new Promise((resolve, reject) => {
+      const pending = {
+        requestId,
+        resolve,
+        reject,
+        sent: false,
+        timeoutId: window.setTimeout(() => {
+          if (state.pending?.requestId !== requestId) return;
+          state.pending = null;
+          const error = new Error('The live reply timed out. Reopen the conversation to check its saved history.');
+          error.sent = true;
+          reject(error);
+        }, 40000),
+      };
+      state.pending = pending;
+      try {
+        state.socket.send(JSON.stringify({ type: 'message', request_id: requestId, content }));
+        pending.sent = true;
+      } catch {
+        state.pending = null;
+        window.clearTimeout(pending.timeoutId);
+        const error = new Error('The message could not be sent over the live connection.');
+        error.beforeSend = true;
+        reject(error);
+      }
+    });
+  }
+
+  useEffect(() => () => {
+    const state = liveSocketRef.current;
+    liveSocketRef.current = null;
+    if (state?.socket.readyState < WebSocket.CLOSING) state.socket.close(1000, 'Chat closed.');
+  }, []);
 
   useEffect(() => {
     let isCurrent = true;
@@ -78,6 +294,7 @@ export default function ChatWorkspace({ token, user, onLogout }) {
         if (isCurrent && requestId === historyRequestId.current) {
           setMessages(detail.messages);
           setHasOlderMessages(detail.has_more_messages);
+          void connectToConversation(latest.id).catch(() => {});
         }
       } catch (requestError) {
         if (isCurrent && requestId === historyRequestId.current) handleRequestError(requestError);
@@ -103,6 +320,7 @@ export default function ChatWorkspace({ token, user, onLogout }) {
   }, [messages, isSending]);
 
   function startNewConversation() {
+    disconnectLiveSocket();
     historyRequestId.current += 1;
     setIsLoadingHistory(false);
     setActiveId(null);
@@ -113,6 +331,7 @@ export default function ChatWorkspace({ token, user, onLogout }) {
   }
 
   async function openConversation(conversation) {
+    disconnectLiveSocket();
     const requestId = ++historyRequestId.current;
     setError('');
     setActiveId(conversation.id);
@@ -125,6 +344,7 @@ export default function ChatWorkspace({ token, user, onLogout }) {
       if (requestId === historyRequestId.current) {
         setMessages(detail.messages);
         setHasOlderMessages(detail.has_more_messages);
+        void connectToConversation(conversation.id).catch(() => {});
       }
     } catch (requestError) {
       if (requestId === historyRequestId.current) handleRequestError(requestError);
@@ -173,9 +393,16 @@ export default function ChatWorkspace({ token, user, onLogout }) {
         setActiveId(created.id);
         setActiveTitle(created.title);
       }
-      const turn = await api.sendMessage(token, conversationId, content);
+      let turn;
+      try {
+        turn = await sendLiveMessage(conversationId, content);
+      } catch (liveError) {
+        if (!liveError.beforeSend || liveError.status === 401 || liveError.status === 403) throw liveError;
+        setLiveStatus('offline');
+        turn = await api.sendMessage(token, conversationId, content);
+      }
       savedTurn = true;
-      setMessages((current) => [...current, turn.user_message, turn.assistant_message]);
+      appendTurn(turn);
       try {
         await refreshConversations();
       } catch (requestError) {
@@ -183,8 +410,12 @@ export default function ChatWorkspace({ token, user, onLogout }) {
         else setError('Your reply was saved, but the conversation list could not refresh.');
       }
     } catch (requestError) {
-      if (!savedTurn) setInput(content);
-      handleRequestError(requestError);
+      if (requestError.sent) {
+        setError('The live connection closed after sending. Reopen this conversation to check whether the reply was saved before retrying.');
+      } else if (!savedTurn) {
+        setInput(content);
+        handleRequestError(requestError);
+      }
     } finally {
       setIsSending(false);
     }
@@ -235,7 +466,7 @@ export default function ChatWorkspace({ token, user, onLogout }) {
       <section className="chat-main" aria-label="Chat">
         <header className="chat-header">
           <div><span className="online-indicator" /> <strong>{activeTitle}</strong></div>
-          <span className="model-label">AI ASSISTANT</span>
+          <span aria-live="polite" className={`live-badge live-${liveStatus}`} role="status"><span />{liveStatus === 'live' ? 'LIVE' : liveStatus === 'connecting' ? 'CONNECTING' : 'HTTP FALLBACK'}</span>
         </header>
 
         <div className="transcript" ref={transcriptRef} role="log" aria-live="polite" aria-relevant="additions text">

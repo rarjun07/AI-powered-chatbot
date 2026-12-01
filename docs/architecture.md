@@ -6,14 +6,14 @@
 - **Backend:** Python with FastAPI; API documentation will be available from FastAPI.
 - **Database:** PostgreSQL, run locally with Docker Compose during development.
 - **AI:** OpenAI Responses API, with the model configurable through `OPENAI_MODEL` (default: `gpt-6-luna`).
-- **Live updates:** Start with normal HTTP requests; add WebSockets when the core chat works.
+- **Live updates:** Use authenticated FastAPI WebSockets for active conversation updates, with HTTP fallback for connection setup failures.
 
 ## Planned components
 
 ```text
 frontend/                 React app
 backend/app/               FastAPI application
-  api/                     Authentication and conversation endpoints
+  api/                     Authentication, conversation, and WebSocket endpoints
   core/                    Configuration and password/JWT helpers
   db/                      SQLAlchemy base and session dependency
   models/                  SQLAlchemy user, conversation, and message models
@@ -46,7 +46,7 @@ Foreign keys connect conversations to users and messages to conversations with c
 | GET | `/api/conversations` | List the current user's conversations | Day 2/5 |
 | GET | `/api/conversations/{conversation_id}` | Load a conversation and its messages | Day 2/5 |
 | POST | `/api/conversations/{conversation_id}/messages` | Submit a message, return the AI reply, and persist both messages | Day 3 |
-| WebSocket | `/api/conversations/{conversation_id}/live` | Stream live updates | Day 8 |
+| WebSocket | `/api/conversations/{conversation_id}/live` | Authenticate and broadcast saved message turns to active clients | Day 8 |
 
 ## Day-by-day checkpoints
 
@@ -59,7 +59,7 @@ The mentor guide's sequence is retained, with its implementation choices adapted
 5. **Chat experience:** loading/error states, session restore/expiry handling, and reopening saved chat history in the React frontend.
 6. **Reliability and API optimization:** bounded provider/client timeouts, clear provider/database errors, per-account AI rate limits, and paged/indexed conversation history.
 7. **Testing and refinement:** API integration checks cover auth, ownership, chat persistence/order, message paging, provider errors, rate limiting, and validation; React production build succeeds.
-8. **Real-time chat:** add WebSocket updates if the HTTP chat foundation is stable.
+8. **Real-time chat:** add an authenticated WebSocket for live message turns, with HTTP fallback when the socket cannot be opened.
 9. **Personalization:** preferences, response feedback, and conversation categories.
 10. **Security and performance:** validation, CORS policy, authorization review, caching/indexes.
 11. **Admin analytics:** basic usage and performance view, if project scope permits.

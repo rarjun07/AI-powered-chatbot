@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.api import auth, conversations
+from app.api import auth, conversations, websocket
 
 app = FastAPI(
     title="AI-powered Chatbot API",
@@ -23,6 +23,7 @@ api_router = APIRouter()
 api_router.include_router(auth.router)
 api_router.include_router(conversations.router)
 app.include_router(api_router, prefix="/api")
+app.include_router(websocket.router)
 
 
 @app.exception_handler(SQLAlchemyError)

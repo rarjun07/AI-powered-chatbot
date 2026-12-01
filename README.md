@@ -42,7 +42,7 @@ Vite will print the local URL for the app. The React app signs in or creates an 
 
 ## Frontend
 
-The chat screen can create conversations, load saved conversation messages, and send a message to the AI endpoint. It includes sign-in/sign-up for the protected API, restores a valid session on page reload, and reopens the latest saved conversation.
+The chat screen can create conversations, load saved conversation messages, and use an authenticated WebSocket for live turns. It falls back to HTTP if a live connection cannot be established before sending. WebSocket authentication is sent in the first frame, not in the URL. The connection manager and AI rate limit are process-local; use a shared service before running multiple backend workers.
 
 ## Backend API
 
@@ -52,7 +52,8 @@ The chat screen can create conversations, load saved conversation messages, and 
 - `POST /api/conversations` — create a conversation
 - `GET /api/conversations` — list the signed-in user's conversations
 - `GET /api/conversations/{id}` — load one conversation with its messages
-- `POST /api/conversations/{id}/messages` — send a message and receive the AI reply; both messages are saved on success
+- `POST /api/conversations/{id}/messages` — send a message over HTTP and receive the AI reply
+- `WS /api/conversations/{id}/live` — authenticated live channel that broadcasts saved message turns to connected clients
 
 Passwords are stored as Argon2 hashes. Access tokens are signed JWTs and expire after 60 minutes by default. Conversations and messages are scoped to their owner.
 

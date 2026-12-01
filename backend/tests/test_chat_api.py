@@ -6,10 +6,13 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
+from starlette.websockets import WebSocketDisconnect
 
-from app.api import conversations as conversations_api
+from app.api import websocket as websocket_api
 from app.db.base import Base
 from app.db.session import get_db
+from app.services import chat as chat_service
+from app.services.ai import AIProviderRateLimitError, AIProviderTimeoutError
 from app.main import app
 from app.models.message import Message
 
@@ -29,9 +32,11 @@ def client() -> Iterator[TestClient]:
             yield db
 
     app.dependency_overrides[get_db] = override_database
+    app.state.testing_session_factory = test_session
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+    del app.state.testing_session_factory
     Base.metadata.drop_all(engine)
     engine.dispose()
 
@@ -69,7 +74,7 @@ def test_authenticated_chat_persists_turns_and_pages_history(
         model_inputs.append(history)
         return f"Assistant reply {len(model_inputs)}"
 
-    monkeypatch.setattr(conversations_api, "generate_reply", fake_reply)
+    monkeypatch.setattr(chat_service, "generate_reply", fake_reply)
     headers = {"Authorization": f"Bearer {token}"}
 
     first = client.post(
@@ -158,9 +163,9 @@ def test_provider_failures_do_not_store_partial_turns(
     headers = {"Authorization": f"Bearer {token}"}
 
     def timeout(_: list[dict[str, str]]) -> str:
-        raise conversations_api.AIProviderTimeoutError("private provider detail")
+        raise AIProviderTimeoutError("private provider detail")
 
-    monkeypatch.setattr(conversations_api, "generate_reply", timeout)
+    monkeypatch.setattr(chat_service, "generate_reply", timeout)
     response = client.post(
         f"/api/conversations/{conversation_id}/messages",
         headers=headers,
@@ -173,9 +178,9 @@ def test_provider_failures_do_not_store_partial_turns(
     assert history.json()["messages"] == []
 
     def provider_rate_limit(_: list[dict[str, str]]) -> str:
-        raise conversations_api.AIProviderRateLimitError("provider limit detail")
+        raise AIProviderRateLimitError("provider limit detail")
 
-    monkeypatch.setattr(conversations_api, "generate_reply", provider_rate_limit)
+    monkeypatch.setattr(chat_service, "generate_reply", provider_rate_limit)
     provider_limited = client.post(
         f"/api/conversations/{conversation_id}/messages",
         headers=headers,
@@ -186,7 +191,7 @@ def test_provider_failures_do_not_store_partial_turns(
     assert "provider limit detail" not in provider_limited.text
 
     monkeypatch.setattr(
-        conversations_api,
+        chat_service,
         "get_settings",
         lambda: SimpleNamespace(openai_api_key=""),
     )
@@ -206,7 +211,7 @@ def test_chat_rate_limit_returns_retry_after(
     token = register(client)
     conversation_id = create_conversation(client, token)
     headers = {"Authorization": f"Bearer {token}"}
-    monkeypatch.setattr(conversations_api, "generate_reply", lambda _: "A short answer")
+    monkeypatch.setattr(chat_service, "generate_reply", lambda _: "A short answer")
 
     for number in range(10):
         response = client.post(
@@ -225,6 +230,57 @@ def test_chat_rate_limit_returns_retry_after(
     assert int(limited.headers["Retry-After"]) > 0
 
 
+
+def test_websocket_authenticates_and_broadcasts_turns_to_connected_clients(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    token = register(client)
+    conversation_id = create_conversation(client, token)
+    test_session = app.state.testing_session_factory
+    monkeypatch.setattr(websocket_api, "SessionLocal", test_session)
+    monkeypatch.setattr(chat_service, "generate_reply", lambda _: "Live reply")
+    path = f"/api/conversations/{conversation_id}/live"
+
+    with client.websocket_connect(path) as first, client.websocket_connect(path) as second:
+        for socket in (first, second):
+            socket.send_json({"type": "authenticate", "token": token})
+            assert socket.receive_json()["type"] == "ready"
+
+        request_id = "d8e3bcd2-9cde-4922-bc50-36efc1987876"
+        first.send_json({"type": "message", "request_id": request_id, "content": "Hello over a socket"})
+        events = [first.receive_json(), second.receive_json()]
+
+    assert all(event["type"] == "message" for event in events)
+    assert all(event["request_id"] == request_id for event in events)
+    assert all(event["data"]["user_message"]["content"] == "Hello over a socket" for event in events)
+    assert all(event["data"]["assistant_message"]["content"] == "Live reply" for event in events)
+    history = client.get(
+        f"/api/conversations/{conversation_id}",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert [item["role"] for item in history.json()["messages"]] == ["user", "assistant"]
+
+
+def test_websocket_rejects_invalid_tokens_and_foreign_conversations(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first_token = register(client)
+    conversation_id = create_conversation(client, first_token)
+    second_token = register(client, "socket-other@example.com")
+    test_session = app.state.testing_session_factory
+    monkeypatch.setattr(websocket_api, "SessionLocal", test_session)
+    path = f"/api/conversations/{conversation_id}/live"
+
+    for token, expected_code in (("invalid-token", 4401), (second_token, 4403)):
+        with client.websocket_connect(path) as socket:
+            socket.send_json({"type": "authenticate", "token": token})
+            with pytest.raises(WebSocketDisconnect) as closed:
+                socket.receive_json()
+            assert getattr(closed.value, "code", None) == expected_code
+
+
 def test_blank_and_oversized_messages_are_rejected_before_provider_call(
     client: TestClient,
     monkeypatch: pytest.MonkeyPatch,
@@ -239,7 +295,7 @@ def test_blank_and_oversized_messages_are_rejected_before_provider_call(
         called = True
         return "should not run"
 
-    monkeypatch.setattr(conversations_api, "generate_reply", fake_reply)
+    monkeypatch.setattr(chat_service, "generate_reply", fake_reply)
     blank = client.post(
         f"/api/conversations/{conversation_id}/messages",
         headers=headers,

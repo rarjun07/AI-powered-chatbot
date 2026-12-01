@@ -72,7 +72,12 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
 .chat-header > div { display: flex; align-items: center; gap: 9px; }
 .chat-header strong { max-width: min(58vw, 480px); overflow: hidden; color: #50584d; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .online-indicator { width: 7px; height: 7px; border-radius: 50%; background: #85aa78; box-shadow: 0 0 0 3px #85aa781f; }
-.model-label { color: #a3a99d; font-size: 9px; font-weight: 700; letter-spacing: .12em; }
+.live-badge { display: inline-flex; align-items: center; gap: 6px; color: #999f94; font-size: 8px; font-weight: 700; letter-spacing: .11em; }
+.live-badge > span { width: 6px; height: 6px; border-radius: 50%; background: #b6bcb2; }
+.live-live { color: #5f7b59; }
+.live-live > span { background: #78a66e; box-shadow: 0 0 0 3px #78a66e1f; }
+.live-connecting { color: #9b8050; }
+.live-connecting > span { background: #d2a94f; animation: pulse 1s infinite ease-in-out; }
 .transcript { display: flex; width: min(100%, 800px); flex: 1; flex-direction: column; align-self: center; gap: 25px; overflow: auto; padding: 30px 3px 24px; scroll-behavior: smooth; }
 .welcome-state { display: flex; width: 100%; flex: 1; flex-direction: column; align-items: center; justify-content: center; padding: 22px 0 34px; text-align: center; }
 .welcome-orbit { display: grid; width: 66px; height: 66px; place-items: center; margin-bottom: 5px; border: 1px solid #dce3d5; border-radius: 22px; color: #617b5e; background: linear-gradient(145deg, #f0f3ec, #fff); box-shadow: 0 10px 28px #48583e12; transform: rotate(-5deg); }
