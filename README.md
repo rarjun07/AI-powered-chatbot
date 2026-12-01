@@ -5,32 +5,32 @@ Internship project based on the mentor's two-week AI chatbot guide, using **Reac
 ## Project structure
 
 - `frontend/` — React application (Vite)
-- `backend/` — FastAPI application
-- `docs/architecture.md` — planned data model, API surface, and day-by-day checkpoints
+- `backend/` — FastAPI application, SQLAlchemy models, and Alembic migrations
+- `docs/architecture.md` — data model, API surface, and day-by-day checkpoints
 - `docker-compose.yml` — local PostgreSQL service
 
-## Day 1 setup
+## Local setup
 
-### Start PostgreSQL
+Copy `.env.example` to `.env` and replace `JWT_SECRET_KEY` with a random value (for example, `openssl rand -hex 32`). The Compose database uses host port `5433` so it can coexist with a PostgreSQL installation already using `5432`. Then start PostgreSQL:
 
 ```bash
 cp .env.example .env
 docker compose up -d db
 ```
 
-### Start the API
+Install and start the API from the repository root:
 
 ```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --reload
+python3 -m venv backend/.venv
+source backend/.venv/bin/activate
+pip install -r backend/requirements.txt
+alembic -c backend/alembic.ini upgrade head
+uvicorn app.main:app --app-dir backend --reload
 ```
 
-The health endpoint is at `http://localhost:8000/health`; interactive API docs are at `http://localhost:8000/docs`.
+The API health endpoint is at `http://localhost:8000/health`; interactive API docs are at `http://localhost:8000/docs`.
 
-### Start the frontend
+Start the frontend in another terminal:
 
 ```bash
 cd frontend
@@ -38,7 +38,18 @@ npm install
 npm run dev
 ```
 
-Vite will print the local URL for the app.
+Vite will print the local URL for the app. The frontend currently has a Day 1 placeholder screen; chat UI work is planned for Day 4.
+
+## Day 2 API
+
+- `POST /api/auth/register` — create an account and receive a bearer token
+- `POST /api/auth/login` — verify credentials and receive a bearer token
+- `GET /api/auth/me` — return the authenticated user
+- `POST /api/conversations` — create a conversation
+- `GET /api/conversations` — list the signed-in user's conversations
+- `GET /api/conversations/{id}` — load one conversation with its messages
+
+Passwords are stored as Argon2 hashes. Access tokens are signed JWTs and expire after 60 minutes by default. Conversations and messages are scoped to their owner. Chat message creation and AI responses are planned for Day 3.
 
 ## Daily workflow
 

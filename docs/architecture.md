@@ -13,10 +13,12 @@
 ```text
 frontend/                 React app
 backend/app/               FastAPI application
-  api/                     Route handlers (added as features are built)
-  models/                  SQLAlchemy models (Day 2)
-  schemas/                 Request/response validation (Day 2+)
-  services/                Database and AI integrations (Day 2+)
+  api/                     Authentication and conversation endpoints
+  core/                    Configuration and password/JWT helpers
+  db/                      SQLAlchemy base and session dependency
+  models/                  SQLAlchemy user, conversation, and message models
+  schemas/                 Validated request/response shapes
+  migrations/              Alembic database schema revisions
 docs/                      Project decisions and API plan
 docker-compose.yml          Local PostgreSQL service
 ```
@@ -26,9 +28,9 @@ docker-compose.yml          Local PostgreSQL service
 - **users:** id, email (unique), password hash, created_at
 - **conversations:** id, user_id, title, created_at, updated_at
 - **messages:** id, conversation_id, role (`user` or `assistant`), content, created_at
-- **sessions/tokens:** use secure JWT-based authentication; avoid storing raw credentials or tokens
+- **sessions/tokens:** use short-lived signed JWT access tokens for this first version; tokens are not stored in PostgreSQL
 
-Foreign keys connect conversations to users and messages to conversations. A user can only read or update their own conversations. Detailed column types, constraints, and indexes will be finalized on Day 2 before implementing migrations.
+Foreign keys connect conversations to users and messages to conversations with cascading deletion. Email is unique, message role is constrained to `user` or `assistant`, and conversations are indexed by owner and update time. API queries only expose the signed-in user's own conversations. An Alembic revision creates these tables.
 
 ## Planned API surface
 
@@ -37,7 +39,7 @@ Foreign keys connect conversations to users and messages to conversations. A use
 | GET | `/health` | Confirm the API process is running | Day 1 |
 | POST | `/api/auth/register` | Create an account | Day 2 |
 | POST | `/api/auth/login` | Authenticate and issue a token | Day 2 |
-| GET | `/api/users/me` | Return the authenticated user | Day 2 |
+| GET | `/api/auth/me` | Return the authenticated user | Day 2 |
 | POST | `/api/conversations` | Create a conversation | Day 2 |
 | GET | `/api/conversations` | List the current user's conversations | Day 2/5 |
 | GET | `/api/conversations/{conversation_id}` | Load a conversation and its messages | Day 2/5 |
@@ -49,7 +51,7 @@ Foreign keys connect conversations to users and messages to conversations. A use
 The mentor guide's sequence is retained, with its implementation choices adapted to React, FastAPI, and PostgreSQL:
 
 1. **Project setup and architecture:** repository, frontend/backend skeletons, local database configuration, and route/data-model plan.
-2. **Database and backend foundation:** define PostgreSQL schema, migrations/ORM, persistence, and authentication endpoints.
+2. **Database and backend foundation:** PostgreSQL schema and migration, SQLAlchemy persistence, JWT registration/login, and protected conversation endpoints.
 3. **Basic AI chatbot:** select provider and add a backend chat endpoint.
 4. **Basic chat UI:** message list, composer, and API connection.
 5. **Chat experience:** loading/error states, authenticated frontend, and chat history.
