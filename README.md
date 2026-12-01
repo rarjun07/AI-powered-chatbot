@@ -11,7 +11,7 @@ Internship project based on the mentor's two-week AI chatbot guide, using **Reac
 
 ## Local setup
 
-Copy `.env.example` to `.env` and replace `JWT_SECRET_KEY` with a random value (for example, `openssl rand -hex 32`). The Compose database uses host port `5433` so it can coexist with a PostgreSQL installation already using `5432`. Then start PostgreSQL:
+Copy `.env.example` to `.env` and replace `JWT_SECRET_KEY` with a random value (for example, `openssl rand -hex 32`). Add your OpenAI API key to `OPENAI_API_KEY` in that local file to enable AI replies; the key stays on the backend and is ignored by Git. The model defaults to `gpt-6-luna` and can be changed with `OPENAI_MODEL`. The Compose database uses host port `5433` so it can coexist with a PostgreSQL installation already using `5432`. Then start PostgreSQL:
 
 ```bash
 cp .env.example .env
@@ -40,7 +40,7 @@ npm run dev
 
 Vite will print the local URL for the app. The frontend currently has a Day 1 placeholder screen; chat UI work is planned for Day 4.
 
-## Day 2 API
+## Backend API
 
 - `POST /api/auth/register` — create an account and receive a bearer token
 - `POST /api/auth/login` — verify credentials and receive a bearer token
@@ -48,8 +48,9 @@ Vite will print the local URL for the app. The frontend currently has a Day 1 pl
 - `POST /api/conversations` — create a conversation
 - `GET /api/conversations` — list the signed-in user's conversations
 - `GET /api/conversations/{id}` — load one conversation with its messages
+- `POST /api/conversations/{id}/messages` — send a message and receive the AI reply; both messages are saved on success
 
-Passwords are stored as Argon2 hashes. Access tokens are signed JWTs and expire after 60 minutes by default. Conversations and messages are scoped to their owner. Chat message creation and AI responses are planned for Day 3.
+Passwords are stored as Argon2 hashes. Access tokens are signed JWTs and expire after 60 minutes by default. Conversations and messages are scoped to their owner. The chat endpoint uses up to the latest 20 saved messages as context. It returns a clear service error if the provider key is missing or the provider request fails.
 
 ## Daily workflow
 

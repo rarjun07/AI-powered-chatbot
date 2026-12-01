@@ -13,6 +13,10 @@ class Settings(BaseSettings):
     jwt_secret_key: str = Field(min_length=32)
     access_token_expire_minutes: int = Field(default=60, gt=0, le=1440)
     jwt_algorithm: str = "HS256"
+    openai_api_key: str | None = None
+    openai_model: str = "gpt-6-luna"
+    openai_timeout_seconds: float = Field(default=30, gt=0, le=120)
+    openai_max_output_tokens: int = Field(default=1000, ge=16, le=4000)
 
     model_config = SettingsConfigDict(
         env_file=REPO_ROOT / ".env",
