@@ -54,7 +54,9 @@ The chat screen can create conversations, load saved conversation messages, and 
 - `GET /api/conversations/{id}` — load one conversation with its messages
 - `POST /api/conversations/{id}/messages` — send a message and receive the AI reply; both messages are saved on success
 
-Passwords are stored as Argon2 hashes. Access tokens are signed JWTs and expire after 60 minutes by default. Conversations and messages are scoped to their owner. The chat endpoint uses up to the latest 20 saved messages as context. It returns a clear service error if the provider key is missing or the provider request fails.
+Passwords are stored as Argon2 hashes. Access tokens are signed JWTs and expire after 60 minutes by default. Conversations and messages are scoped to their owner.
+
+The chat endpoint uses up to the latest 20 saved messages as context, limits each account to 10 AI requests per minute, and limits provider calls to 25 seconds. The frontend allows 40 seconds for an AI request and shows a clear error for provider, database, network, and timeout failures. Conversation lists are paged (50 by default, up to 100), and conversation detail pages through messages in batches of 100 by default (up to 200). The in-memory rate limit is per backend process; use a shared store before scaling to multiple workers.
 
 ## Daily workflow
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 
 function formatDate(value) {
@@ -32,9 +32,12 @@ export default function ChatWorkspace({ token, user, onLogout }) {
   const [input, setInput] = useState('');
   const [error, setError] = useState('');
   const [isLoadingHistory, setIsLoadingHistory] = useState(true);
+  const [hasOlderMessages, setHasOlderMessages] = useState(false);
+  const [isLoadingOlder, setIsLoadingOlder] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const transcriptRef = useRef(null);
   const historyRequestId = useRef(0);
+  const scrollAnchorRef = useRef(null);
 
   function handleRequestError(requestError) {
     if (requestError.status === 401) {
@@ -65,13 +68,17 @@ export default function ChatWorkspace({ token, user, onLogout }) {
           setActiveId(null);
           setActiveTitle('New conversation');
           setMessages([]);
+          setHasOlderMessages(false);
           return;
         }
 
         setActiveId(latest.id);
         setActiveTitle(latest.title);
         const detail = await api.getConversation(token, latest.id);
-        if (isCurrent && requestId === historyRequestId.current) setMessages(detail.messages);
+        if (isCurrent && requestId === historyRequestId.current) {
+          setMessages(detail.messages);
+          setHasOlderMessages(detail.has_more_messages);
+        }
       } catch (requestError) {
         if (isCurrent && requestId === historyRequestId.current) handleRequestError(requestError);
       } finally {
@@ -83,9 +90,15 @@ export default function ChatWorkspace({ token, user, onLogout }) {
     return () => { isCurrent = false; };
   }, [token]);
 
-  useEffect(() => {
-    if (transcriptRef.current) {
-      transcriptRef.current.scrollTop = transcriptRef.current.scrollHeight;
+  useLayoutEffect(() => {
+    const transcript = transcriptRef.current;
+    if (!transcript) return;
+    if (scrollAnchorRef.current) {
+      const anchor = scrollAnchorRef.current;
+      transcript.scrollTop = anchor.top + (transcript.scrollHeight - anchor.height);
+      scrollAnchorRef.current = null;
+    } else {
+      transcript.scrollTop = transcript.scrollHeight;
     }
   }, [messages, isSending]);
 
@@ -95,6 +108,7 @@ export default function ChatWorkspace({ token, user, onLogout }) {
     setActiveId(null);
     setActiveTitle('New conversation');
     setMessages([]);
+    setHasOlderMessages(false);
     setError('');
   }
 
@@ -104,10 +118,14 @@ export default function ChatWorkspace({ token, user, onLogout }) {
     setActiveId(conversation.id);
     setActiveTitle(conversation.title);
     setMessages([]);
+    setHasOlderMessages(false);
     setIsLoadingHistory(true);
     try {
       const detail = await api.getConversation(token, conversation.id);
-      if (requestId === historyRequestId.current) setMessages(detail.messages);
+      if (requestId === historyRequestId.current) {
+        setMessages(detail.messages);
+        setHasOlderMessages(detail.has_more_messages);
+      }
     } catch (requestError) {
       if (requestId === historyRequestId.current) handleRequestError(requestError);
     } finally {
@@ -115,10 +133,32 @@ export default function ChatWorkspace({ token, user, onLogout }) {
     }
   }
 
+  async function loadOlderMessages() {
+    if (!activeId || !hasOlderMessages || isLoadingOlder) return;
+    const conversationId = activeId;
+    const requestId = historyRequestId.current;
+    const transcript = transcriptRef.current;
+    if (transcript) scrollAnchorRef.current = { top: transcript.scrollTop, height: transcript.scrollHeight };
+    setIsLoadingOlder(true);
+    setError('');
+    try {
+      const detail = await api.getConversation(token, conversationId, messages.length);
+      if (requestId === historyRequestId.current && conversationId === activeId) {
+        setMessages((current) => [...detail.messages, ...current]);
+        setHasOlderMessages(detail.has_more_messages);
+      }
+    } catch (requestError) {
+      scrollAnchorRef.current = null;
+      handleRequestError(requestError);
+    } finally {
+      setIsLoadingOlder(false);
+    }
+  }
+
   async function sendMessage(event) {
     event?.preventDefault();
     const content = input.trim();
-    if (!content || isSending) return;
+    if (!content || isSending || isLoadingOlder) return;
 
     setInput('');
     setError('');
@@ -164,7 +204,7 @@ export default function ChatWorkspace({ token, user, onLogout }) {
           <div className="brand-mark small-mark" aria-hidden="true">✳</div>
           <div><strong>Nova</strong><span>AI assistant</span></div>
         </div>
-        <button className="new-chat-button" disabled={isSending} onClick={startNewConversation} type="button">
+        <button className="new-chat-button" disabled={isSending || isLoadingOlder} onClick={startNewConversation} type="button">
           <span aria-hidden="true">＋</span> New conversation
         </button>
         <div className="sidebar-section-title">YOUR CHATS</div>
@@ -176,7 +216,7 @@ export default function ChatWorkspace({ token, user, onLogout }) {
               aria-current={activeId === conversation.id ? 'page' : undefined}
               className={`conversation-item ${activeId === conversation.id ? 'conversation-active' : ''}`}
               key={conversation.id}
-              disabled={isSending}
+              disabled={isSending || isLoadingOlder}
               onClick={() => void openConversation(conversation)}
               type="button"
             >
@@ -199,6 +239,11 @@ export default function ChatWorkspace({ token, user, onLogout }) {
         </header>
 
         <div className="transcript" ref={transcriptRef} role="log" aria-live="polite" aria-relevant="additions text">
+          {hasOlderMessages && !isLoadingHistory && (
+            <button className="load-older-button" disabled={isLoadingOlder || isSending} onClick={() => void loadOlderMessages()} type="button">
+              {isLoadingOlder ? 'Loading older messages…' : 'Load older messages'}
+            </button>
+          )}
           {isLoadingHistory && activeId && <p className="transcript-status">Loading conversation…</p>}
           {!isLoadingHistory && messages.length === 0 && (
             <div className="welcome-state">
@@ -223,7 +268,7 @@ export default function ChatWorkspace({ token, user, onLogout }) {
           <textarea
             id="message-input"
             onChange={(event) => setInput(event.target.value)}
-            disabled={isSending}
+            disabled={isSending || isLoadingOlder}
             onKeyDown={handleComposerKeyDown}
             placeholder="Message Nova…"
             rows={1}
@@ -231,7 +276,7 @@ export default function ChatWorkspace({ token, user, onLogout }) {
           />
           <div className="composer-footer">
             <span>Enter to send · Shift + Enter for a new line</span>
-            <button aria-label="Send message" className="send-button" disabled={!input.trim() || isSending} type="submit">
+            <button aria-label="Send message" className="send-button" disabled={!input.trim() || isSending || isLoadingOlder} type="submit">
               {isSending ? <span className="send-spinner" /> : <span aria-hidden="true">↑</span>}
             </button>
           </div>

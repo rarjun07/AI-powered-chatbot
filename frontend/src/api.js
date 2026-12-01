@@ -1,15 +1,28 @@
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api').replace(/\/$/, '');
 
-async function request(path, { token, body, ...options } = {}) {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers: {
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...options.headers,
-    },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
+async function request(path, { token, body, timeoutMs = 15000, ...options } = {}) {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
+  let response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      signal: controller.signal,
+      headers: {
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...options.headers,
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+  } catch (requestError) {
+    if (requestError.name === 'AbortError') {
+      throw new Error('The request timed out. Please try again.');
+    }
+    throw new Error('Could not reach the API. Check that FastAPI is running and try again.');
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
 
   const data = await response.json().catch(() => null);
   if (!response.ok) {
@@ -31,8 +44,9 @@ export const api = {
   listConversations(token) {
     return request('/conversations', { token });
   },
-  getConversation(token, id) {
-    return request(`/conversations/${id}`, { token });
+  getConversation(token, id, messageOffset = 0) {
+    const query = messageOffset ? `?message_offset=${messageOffset}` : '';
+    return request(`/conversations/${id}${query}`, { token });
   },
   createConversation(token, title) {
     return request('/conversations', { token, method: 'POST', body: { title } });
@@ -40,6 +54,7 @@ export const api = {
   sendMessage(token, id, content) {
     return request(`/conversations/${id}/messages`, {
       token,
+      timeoutMs: 40000,
       method: 'POST',
       body: { content },
     });

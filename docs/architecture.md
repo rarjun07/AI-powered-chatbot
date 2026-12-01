@@ -56,7 +56,7 @@ The mentor guide's sequence is retained, with its implementation choices adapted
 3. **Basic AI chatbot:** call the OpenAI Responses API from FastAPI, include recent conversation context, and persist each successful user/assistant turn.
 4. **Basic chat UI:** message list, composer, and API connection.
 5. **Chat experience:** loading/error states, session restore/expiry handling, and reopening saved chat history in the React frontend.
-6. **Reliability and API optimization:** timeouts, rate limits, and query improvements.
+6. **Reliability and API optimization:** bounded provider/client timeouts, clear provider/database errors, per-account AI rate limits, and paged/indexed conversation history.
 7. **Testing and refinement:** end-to-end flow and UX fixes.
 8. **Real-time chat:** add WebSocket updates if the HTTP chat foundation is stable.
 9. **Personalization:** preferences, response feedback, and conversation categories.

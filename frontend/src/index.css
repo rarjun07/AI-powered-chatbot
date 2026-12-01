@@ -94,6 +94,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
 .message-meta time { color: #a0a59b; font-size: 9px; }
 .message-body p { margin: 4px 0 0; color: #535a51; font-size: 13px; line-height: 1.75; overflow-wrap: anywhere; white-space: pre-wrap; }
 .transcript-status { align-self: center; margin: auto; color: #92998d; font-size: 12px; }
+.load-older-button { align-self: center; padding: 8px 12px; border: 1px solid #e2e7de; border-radius: 9px; color: #66745f; background: #fff; font-size: 10px; }
+.load-older-button:hover:not(:disabled) { border-color: #bdcbb7; }
+.load-older-button:disabled { cursor: wait; color: #9ca397; }
 .typing-indicator { display: flex; align-items: center; gap: 4px; padding-left: 44px; color: #92998d; font-size: 10px; }
 .typing-indicator > span:not(:last-child) { width: 5px; height: 5px; border-radius: 50%; background: #82927d; animation: pulse 1s infinite ease-in-out; }
 .typing-indicator > span:nth-child(2) { animation-delay: .12s; }

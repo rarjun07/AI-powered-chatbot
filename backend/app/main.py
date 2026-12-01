@@ -1,5 +1,7 @@
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.api import auth, conversations
 
@@ -21,6 +23,14 @@ api_router = APIRouter()
 api_router.include_router(auth.router)
 api_router.include_router(conversations.router)
 app.include_router(api_router, prefix="/api")
+
+
+@app.exception_handler(SQLAlchemyError)
+async def handle_database_error(request: Request, exc: SQLAlchemyError) -> JSONResponse:
+    return JSONResponse(
+        status_code=503,
+        content={"detail": "The database is temporarily unavailable. Please try again."},
+    )
 
 
 @app.get("/health", tags=["system"])

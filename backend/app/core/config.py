@@ -15,8 +15,9 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     openai_api_key: str | None = None
     openai_model: str = "gpt-6-luna"
-    openai_timeout_seconds: float = Field(default=30, gt=0, le=120)
+    openai_timeout_seconds: float = Field(default=25, gt=0, le=120)
     openai_max_output_tokens: int = Field(default=1000, ge=16, le=4000)
+    ai_chat_rate_limit_per_minute: int = Field(default=10, ge=1, le=120)
 
     model_config = SettingsConfigDict(
         env_file=REPO_ROOT / ".env",

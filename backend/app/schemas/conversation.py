@@ -37,3 +37,4 @@ class MessageRead(ORMModel):
 
 class ConversationDetail(ConversationRead):
     messages: list[MessageRead]
+    has_more_messages: bool = False
