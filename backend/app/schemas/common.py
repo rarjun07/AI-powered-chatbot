@@ -12,3 +12,5 @@ class UserRead(ORMModel):
     id: UUID
     email: str
     created_at: datetime
+    preferred_chatbot_name: str = "Nova"
+    theme_mode: str = "light"

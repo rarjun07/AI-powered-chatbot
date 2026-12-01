@@ -15,7 +15,7 @@ function createRequestId() {
   });
 }
 
-function Message({ message }) {
+function Message({ message, assistantName, onRate }) {
   const isAssistant = message.role === 'assistant';
   return (
     <article className={`message ${isAssistant ? 'message-assistant' : 'message-user'}`}>
@@ -24,10 +24,27 @@ function Message({ message }) {
       </div>
       <div className="message-body">
         <div className="message-meta">
-          <strong>{isAssistant ? 'Nova' : 'You'}</strong>
+          <strong>{isAssistant ? assistantName : 'You'}</strong>
           {message.created_at && <time dateTime={message.created_at}>{formatDate(message.created_at)}</time>}
         </div>
         <p>{message.content}</p>
+        {isAssistant && (
+          <div className="message-rating" aria-label={`Rate ${assistantName}'s response`}>
+            <span>Helpful?</span>
+            {[1, 2, 3, 4, 5].map((rating) => (
+              <button
+                aria-label={`${rating} out of 5`}
+                aria-pressed={message.rating === rating}
+                className={message.rating === rating ? 'rating-selected' : ''}
+                key={rating}
+                onClick={() => void onRate(message, rating)}
+                title={`${rating} out of 5`}
+                type="button"
+              >★</button>
+            ))}
+            {message.rating && <span className="rating-saved">Saved</span>}
+          </div>
+        )}
       </div>
     </article>
   );
@@ -45,10 +62,36 @@ export default function ChatWorkspace({ token, user, onLogout }) {
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [liveStatus, setLiveStatus] = useState('offline');
+  const [category, setCategory] = useState('casual');
+  const [preferences, setPreferences] = useState({
+    preferred_chatbot_name: user.preferred_chatbot_name || 'Nova',
+    theme_mode: user.theme_mode || 'light',
+  });
+  const [preferenceDraft, setPreferenceDraft] = useState(preferences);
+  const [isSavingPreferences, setIsSavingPreferences] = useState(false);
   const transcriptRef = useRef(null);
   const historyRequestId = useRef(0);
   const scrollAnchorRef = useRef(null);
   const liveSocketRef = useRef(null);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = preferences.theme_mode;
+    return () => { delete document.documentElement.dataset.theme; };
+  }, [preferences.theme_mode]);
+
+  useEffect(() => {
+    let current = true;
+    api.getPreferences(token).then((saved) => {
+      if (!current) return;
+      const next = {
+        preferred_chatbot_name: saved.preferred_chatbot_name,
+        theme_mode: saved.theme_mode,
+      };
+      setPreferences(next);
+      setPreferenceDraft(next);
+    }).catch(handleRequestError);
+    return () => { current = false; };
+  }, [token]);
 
   function handleRequestError(requestError) {
     if (requestError.status === 401) {
@@ -325,6 +368,7 @@ export default function ChatWorkspace({ token, user, onLogout }) {
     setIsLoadingHistory(false);
     setActiveId(null);
     setActiveTitle('New conversation');
+    setCategory('casual');
     setMessages([]);
     setHasOlderMessages(false);
     setError('');
@@ -336,6 +380,7 @@ export default function ChatWorkspace({ token, user, onLogout }) {
     setError('');
     setActiveId(conversation.id);
     setActiveTitle(conversation.title);
+    setCategory(conversation.category || 'casual');
     setMessages([]);
     setHasOlderMessages(false);
     setIsLoadingHistory(true);
@@ -388,7 +433,7 @@ export default function ChatWorkspace({ token, user, onLogout }) {
       let conversationId = activeId;
       if (!conversationId) {
         const title = content.length > 48 ? `${content.slice(0, 48).trimEnd()}…` : content;
-        const created = await api.createConversation(token, title || 'New conversation');
+        const created = await api.createConversation(token, title || 'New conversation', category);
         conversationId = created.id;
         setActiveId(created.id);
         setActiveTitle(created.title);
@@ -421,6 +466,48 @@ export default function ChatWorkspace({ token, user, onLogout }) {
     }
   }
 
+  async function changeCategory(nextCategory) {
+    const previousCategory = category;
+    setCategory(nextCategory);
+    if (!activeId) return;
+    try {
+      await api.updateConversationCategory(token, activeId, nextCategory);
+      setConversations((items) => items.map((item) => item.id === activeId ? { ...item, category: nextCategory } : item));
+    } catch (requestError) {
+      setCategory(previousCategory);
+      handleRequestError(requestError);
+    }
+  }
+
+  async function savePreferences(event) {
+    event.preventDefault();
+    setIsSavingPreferences(true);
+    try {
+      const saved = await api.updatePreferences(token, preferenceDraft);
+      const next = {
+        preferred_chatbot_name: saved.preferred_chatbot_name,
+        theme_mode: saved.theme_mode,
+      };
+      setPreferences(next);
+      setPreferenceDraft(next);
+    } catch (requestError) {
+      handleRequestError(requestError);
+    } finally {
+      setIsSavingPreferences(false);
+    }
+  }
+
+  async function rateMessage(message, rating) {
+    if (!activeId) return;
+    setMessages((current) => current.map((item) => item.id === message.id ? { ...item, rating } : item));
+    try {
+      const saved = await api.rateMessage(token, activeId, message.id, rating);
+      setMessages((current) => current.map((item) => item.id === saved.id ? saved : item));
+    } catch (requestError) {
+      handleRequestError(requestError);
+    }
+  }
+
   function handleComposerKeyDown(event) {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
@@ -429,11 +516,11 @@ export default function ChatWorkspace({ token, user, onLogout }) {
   }
 
   return (
-    <main className="chat-layout">
+    <main className={`chat-layout ${preferences.theme_mode === 'dark' ? 'theme-dark' : ''}`}>
       <aside className="sidebar">
         <div className="sidebar-brand">
           <div className="brand-mark small-mark" aria-hidden="true">✳</div>
-          <div><strong>Nova</strong><span>AI assistant</span></div>
+          <div><strong>{preferences.preferred_chatbot_name}</strong><span>AI assistant</span></div>
         </div>
         <button className="new-chat-button" disabled={isSending || isLoadingOlder} onClick={startNewConversation} type="button">
           <span aria-hidden="true">＋</span> New conversation
@@ -466,7 +553,33 @@ export default function ChatWorkspace({ token, user, onLogout }) {
       <section className="chat-main" aria-label="Chat">
         <header className="chat-header">
           <div><span className="online-indicator" /> <strong>{activeTitle}</strong></div>
-          <span aria-live="polite" className={`live-badge live-${liveStatus}`} role="status"><span />{liveStatus === 'live' ? 'LIVE' : liveStatus === 'connecting' ? 'CONNECTING' : 'HTTP FALLBACK'}</span>
+          <div className="chat-header-actions">
+            <label className="category-control">Category
+              <select aria-label="Chat category" onChange={(event) => void changeCategory(event.target.value)} value={category}>
+                <option value="casual">Casual</option>
+                <option value="professional">Professional</option>
+                <option value="creative">Creative</option>
+              </select>
+            </label>
+            <details className="preferences-menu">
+              <summary>Preferences</summary>
+              <form onSubmit={savePreferences}>
+                <label>Assistant name
+                  <input maxLength={40} onChange={(event) => setPreferenceDraft((current) => ({ ...current, preferred_chatbot_name: event.target.value }))} value={preferenceDraft.preferred_chatbot_name} />
+                </label>
+                <label>Appearance
+                  <select onChange={(event) => setPreferenceDraft((current) => ({ ...current, theme_mode: event.target.value }))} value={preferenceDraft.theme_mode}>
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                  </select>
+                </label>
+                <button disabled={isSavingPreferences || !preferenceDraft.preferred_chatbot_name.trim()} type="submit">
+                  {isSavingPreferences ? 'Saving…' : 'Save preferences'}
+                </button>
+              </form>
+            </details>
+            <span aria-live="polite" className={`live-badge live-${liveStatus}`} role="status"><span />{liveStatus === 'live' ? 'LIVE' : liveStatus === 'connecting' ? 'CONNECTING' : 'HTTP FALLBACK'}</span>
+          </div>
         </header>
 
         <div className="transcript" ref={transcriptRef} role="log" aria-live="polite" aria-relevant="additions text">
@@ -489,8 +602,8 @@ export default function ChatWorkspace({ token, user, onLogout }) {
               </div>
             </div>
           )}
-          {messages.map((message) => <Message key={message.id} message={message} />)}
-          {isSending && <div className="typing-indicator"><span /><span /><span /><span>Nova is thinking</span></div>}
+          {messages.map((message) => <Message assistantName={preferences.preferred_chatbot_name} key={message.id} message={message} onRate={rateMessage} />)}
+          {isSending && <div className="typing-indicator"><span /><span /><span /><span>{preferences.preferred_chatbot_name} is thinking</span></div>}
         </div>
 
         {error && <div className="chat-error" role="alert">{error}</div>}

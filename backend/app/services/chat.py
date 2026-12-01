@@ -35,6 +35,11 @@ def create_chat_turn(
     )
     if conversation is None:
         raise HTTPException(status_code=404, detail="Conversation not found.")
+    category_guidance = {
+        "casual": "Use a friendly, relaxed conversational tone.",
+        "professional": "Use a polished, concise, professional tone.",
+        "creative": "Use an imaginative, expressive tone and offer original ideas.",
+    }
     if not get_settings().openai_api_key:
         raise HTTPException(
             status_code=503,
@@ -52,7 +57,7 @@ def create_chat_turn(
     )
     recent_messages.reverse()
     model_input = [
-        {"role": "developer", "content": "You are a helpful AI assistant. Give clear, accurate, and concise answers."},
+        {"role": "developer", "content": f"You are a helpful AI assistant. Give clear, accurate, and concise answers. {category_guidance[conversation.category]}"},
         *({"role": message.role, "content": message.content} for message in recent_messages),
         {"role": "user", "content": content},
     ]

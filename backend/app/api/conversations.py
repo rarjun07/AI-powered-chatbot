@@ -21,7 +21,7 @@ def create_conversation(
     user: CurrentUser,
     db: DatabaseSession,
 ) -> Conversation:
-    conversation = Conversation(user_id=user.id, title=payload.title.strip())
+    conversation = Conversation(user_id=user.id, title=payload.title.strip(), category=payload.category)
     db.add(conversation)
     try:
         db.commit()
@@ -80,6 +80,7 @@ def get_conversation(
         id=conversation.id,
         user_id=conversation.user_id,
         title=conversation.title,
+        category=conversation.category,
         created_at=conversation.created_at,
         updated_at=conversation.updated_at,
         messages=[MessageRead.model_validate(message) for message in messages],

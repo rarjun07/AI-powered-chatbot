@@ -45,6 +45,12 @@ export const api = {
   getCurrentUser(token) {
     return request('/auth/me', { token });
   },
+  getPreferences(token) {
+    return request('/preferences', { token });
+  },
+  updatePreferences(token, preferences) {
+    return request('/preferences', { token, method: 'PUT', body: preferences });
+  },
   listConversations(token) {
     return request('/conversations', { token });
   },
@@ -52,8 +58,18 @@ export const api = {
     const query = messageOffset ? `?message_offset=${messageOffset}` : '';
     return request(`/conversations/${id}${query}`, { token });
   },
-  createConversation(token, title) {
-    return request('/conversations', { token, method: 'POST', body: { title } });
+  createConversation(token, title, category = 'casual') {
+    return request('/conversations', { token, method: 'POST', body: { title, category } });
+  },
+  updateConversationCategory(token, id, category) {
+    return request(`/conversations/${id}`, { token, method: 'PATCH', body: { category } });
+  },
+  rateMessage(token, conversationId, messageId, rating) {
+    return request(`/conversations/${conversationId}/messages/${messageId}/feedback`, {
+      token,
+      method: 'PUT',
+      body: { rating },
+    });
   },
   sendMessage(token, id, content) {
     return request(`/conversations/${id}/messages`, {

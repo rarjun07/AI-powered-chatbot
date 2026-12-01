@@ -54,10 +54,17 @@ The chat screen can create conversations, load saved conversation messages, and 
 - `GET /api/conversations/{id}` — load one conversation with its messages
 - `POST /api/conversations/{id}/messages` — send a message over HTTP and receive the AI reply
 - `WS /api/conversations/{id}/live` — authenticated live channel that broadcasts saved message turns to connected clients
+- `GET/PUT /api/preferences` — load and save the assistant name and light/dark theme
+- `PATCH /api/conversations/{id}` — set a conversation category (`casual`, `professional`, or `creative`)
+- `PUT /api/conversations/{id}/messages/{message_id}/feedback` — save a 1–5 assistant response rating and optional feedback
 
 Passwords are stored as Argon2 hashes. Access tokens are signed JWTs and expire after 60 minutes by default. Conversations and messages are scoped to their owner.
 
 The chat endpoint uses up to the latest 20 saved messages as context, limits each account to 10 AI requests per minute, and limits provider calls to 25 seconds. The frontend allows 40 seconds for an AI request and shows a clear error for provider, database, network, and timeout failures. Conversation lists are paged (50 by default, up to 100), and conversation detail pages through messages in batches of 100 by default (up to 200). The in-memory rate limit is per backend process; use a shared store before scaling to multiple workers.
+
+## Day 9 personalization
+
+The chat screen saves the preferred assistant name and light/dark theme to the account. Each conversation can use a casual, professional, or creative style, and assistant messages accept a 1–5 rating with optional written feedback. Apply the schema update with `alembic -c backend/alembic.ini upgrade head`.
 
 ## Day 7 API checks
 
