@@ -20,6 +20,7 @@ backend/app/               FastAPI application
   schemas/                 Validated request/response shapes
   services/                OpenAI Responses API integration
   migrations/              Alembic database schema revisions
+  tests/                   FastAPI authentication and chat API checks
 docs/                      Project decisions and API plan
 docker-compose.yml          Local PostgreSQL service
 ```
@@ -57,7 +58,7 @@ The mentor guide's sequence is retained, with its implementation choices adapted
 4. **Basic chat UI:** message list, composer, and API connection.
 5. **Chat experience:** loading/error states, session restore/expiry handling, and reopening saved chat history in the React frontend.
 6. **Reliability and API optimization:** bounded provider/client timeouts, clear provider/database errors, per-account AI rate limits, and paged/indexed conversation history.
-7. **Testing and refinement:** end-to-end flow and UX fixes.
+7. **Testing and refinement:** API integration checks cover auth, ownership, chat persistence/order, message paging, provider errors, rate limiting, and validation; React production build succeeds.
 8. **Real-time chat:** add WebSocket updates if the HTTP chat foundation is stable.
 9. **Personalization:** preferences, response feedback, and conversation categories.
 10. **Security and performance:** validation, CORS policy, authorization review, caching/indexes.

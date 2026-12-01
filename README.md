@@ -58,6 +58,17 @@ Passwords are stored as Argon2 hashes. Access tokens are signed JWTs and expire 
 
 The chat endpoint uses up to the latest 20 saved messages as context, limits each account to 10 AI requests per minute, and limits provider calls to 25 seconds. The frontend allows 40 seconds for an AI request and shows a clear error for provider, database, network, and timeout failures. Conversation lists are paged (50 by default, up to 100), and conversation detail pages through messages in batches of 100 by default (up to 200). The in-memory rate limit is per backend process; use a shared store before scaling to multiple workers.
 
+## Day 7 API checks
+
+From the repository root, install the test dependencies and run the backend API suite:
+
+```bash
+backend/.venv/bin/pip install -r backend/requirements-dev.txt
+backend/.venv/bin/python -m pytest -q backend/tests
+```
+
+The API tests use an isolated SQLite database and a mocked model response; they do not call the paid OpenAI API or modify the local PostgreSQL data.
+
 ## Daily workflow
 
 We will complete one checkpoint at a time. After finishing a day, review and commit its changes, push to GitHub, and only then begin the next day. See [the architecture and day plan](docs/architecture.md).

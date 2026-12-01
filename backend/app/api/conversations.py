@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, status
@@ -156,9 +156,20 @@ def send_message(
             detail="The AI service could not complete the request. Please try again.",
         ) from None
 
-    user_message = Message(conversation_id=conversation.id, role="user", content=payload.content)
-    assistant_message = Message(conversation_id=conversation.id, role="assistant", content=reply)
-    conversation.updated_at = datetime.now(timezone.utc)
+    turn_started_at = datetime.now(timezone.utc)
+    user_message = Message(
+        conversation_id=conversation.id,
+        role="user",
+        content=payload.content,
+        created_at=turn_started_at,
+    )
+    assistant_message = Message(
+        conversation_id=conversation.id,
+        role="assistant",
+        content=reply,
+        created_at=turn_started_at + timedelta(microseconds=1),
+    )
+    conversation.updated_at = turn_started_at + timedelta(microseconds=1)
     db.add_all([user_message, assistant_message])
     try:
         db.commit()
