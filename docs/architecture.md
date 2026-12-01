@@ -1,0 +1,68 @@
+# Architecture and implementation plan
+
+## Stack
+
+- **Frontend:** React with Vite for a lightweight single-page application.
+- **Backend:** Python with FastAPI; API documentation will be available from FastAPI.
+- **Database:** PostgreSQL, run locally with Docker Compose during development.
+- **AI:** An LLM provider will be selected and integrated after the basic API and chat flow are in place.
+- **Live updates:** Start with normal HTTP requests; add WebSockets when the core chat works.
+
+## Planned components
+
+```text
+frontend/                 React app
+backend/app/               FastAPI application
+  api/                     Route handlers (added as features are built)
+  models/                  SQLAlchemy models (Day 2)
+  schemas/                 Request/response validation (Day 2+)
+  services/                Database and AI integrations (Day 2+)
+docs/                      Project decisions and API plan
+docker-compose.yml          Local PostgreSQL service
+```
+
+## Initial data model plan
+
+- **users:** id, email (unique), password hash, created_at
+- **conversations:** id, user_id, title, created_at, updated_at
+- **messages:** id, conversation_id, role (`user` or `assistant`), content, created_at
+- **sessions/tokens:** use secure JWT-based authentication; avoid storing raw credentials or tokens
+
+Foreign keys connect conversations to users and messages to conversations. A user can only read or update their own conversations. Detailed column types, constraints, and indexes will be finalized on Day 2 before implementing migrations.
+
+## Planned API surface
+
+| Method | Path | Purpose | Planned checkpoint |
+| --- | --- | --- | --- |
+| GET | `/health` | Confirm the API process is running | Day 1 |
+| POST | `/api/auth/register` | Create an account | Day 2 |
+| POST | `/api/auth/login` | Authenticate and issue a token | Day 2 |
+| GET | `/api/users/me` | Return the authenticated user | Day 2 |
+| POST | `/api/conversations` | Create a conversation | Day 2 |
+| GET | `/api/conversations` | List the current user's conversations | Day 2/5 |
+| GET | `/api/conversations/{conversation_id}` | Load a conversation and its messages | Day 2/5 |
+| POST | `/api/conversations/{conversation_id}/messages` | Save a user message and obtain an AI reply | Day 3 |
+| WebSocket | `/api/conversations/{conversation_id}/live` | Stream live updates | Day 8 |
+
+## Day-by-day checkpoints
+
+The mentor guide's sequence is retained, with its implementation choices adapted to React, FastAPI, and PostgreSQL:
+
+1. **Project setup and architecture:** repository, frontend/backend skeletons, local database configuration, and route/data-model plan.
+2. **Database and backend foundation:** define PostgreSQL schema, migrations/ORM, persistence, and authentication endpoints.
+3. **Basic AI chatbot:** select provider and add a backend chat endpoint.
+4. **Basic chat UI:** message list, composer, and API connection.
+5. **Chat experience:** loading/error states, authenticated frontend, and chat history.
+6. **Reliability and API optimization:** timeouts, rate limits, and query improvements.
+7. **Testing and refinement:** end-to-end flow and UX fixes.
+8. **Real-time chat:** add WebSocket updates if the HTTP chat foundation is stable.
+9. **Personalization:** preferences, response feedback, and conversation categories.
+10. **Security and performance:** validation, CORS policy, authorization review, caching/indexes.
+11. **Admin analytics:** basic usage and performance view, if project scope permits.
+12. **Final QA:** cross-browser checks and fixes.
+13. **Deployment:** choose hosting and deploy frontend, API, and PostgreSQL.
+14. **Documentation and next steps:** setup/API docs and future enhancements.
+
+## Work checkpoint rule
+
+Finish, review, and commit each day's scope. Push that commit to the GitHub repository before starting the next day's work. Keep real credentials in local `.env` files only; commit `.env.example` with placeholders instead.
