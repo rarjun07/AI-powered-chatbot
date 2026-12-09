@@ -69,7 +69,7 @@ The mentor guide's sequence is retained, with its implementation choices adapted
 10. **Security and performance:** explicit configurable CORS origins, WebSocket origin checks, auth attempt limits, private cache headers, bounded account-scoped AI response caching, and a category history index.
 11. **Admin analytics:** admin-email allowlist protects aggregate usage, engagement, AI latency, cache, and ratings dashboard.
 12. **Final QA:** run the backend API suite, build the React production bundle, review desktop/mobile layouts, and fix the issues found.
-13. **Deployment:** choose hosting and deploy frontend, API, and PostgreSQL.
+13. **Deployment:** deploy React/Vite to Vercel, FastAPI and PostgreSQL to Render, configure secrets and trusted origins, and verify the live health check and chat flow.
 14. **Documentation and next steps:** setup/API docs and future enhancements.
 
 ## Work checkpoint rule

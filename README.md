@@ -71,6 +71,10 @@ Set `CORS_ALLOWED_ORIGINS` to a comma-separated list of trusted frontend origins
 
 Set `ADMIN_EMAILS` to a comma-separated list of trusted account email addresses, then sign in again to receive the admin capability in the account response. The Usage analytics button appears for those accounts. The dashboard reports aggregate counts only; it does not expose message text or account emails. It includes daily activity, active users, uncached AI response time, cache hits, and response ratings.
 
+## Day 13 deployment
+
+Deployment configuration and provider setup steps are in [docs/deployment.md](docs/deployment.md). The Render Blueprint currently uses a free PostgreSQL database for a temporary demo; it expires after 30 days. Choose a persistent database plan before keeping user data there.
+
 ## Day 9 personalization
 
 The chat screen saves the preferred assistant name and light/dark theme to the account. Each conversation can use a casual, professional, or creative style, and assistant messages accept a 1–5 rating with optional written feedback. Apply the schema update with `alembic -c backend/alembic.ini upgrade head`.

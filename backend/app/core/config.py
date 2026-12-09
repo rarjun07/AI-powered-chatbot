@@ -23,6 +23,15 @@ class Settings(BaseSettings):
     cors_allowed_origins: str = "http://localhost:5173"
     admin_emails: str = ""
 
+    @field_validator("database_url")
+    @classmethod
+    def use_psycopg_driver(cls, value: str) -> str:
+        if value.startswith("postgres://"):
+            return "postgresql+psycopg://" + value.removeprefix("postgres://")
+        if value.startswith("postgresql://"):
+            return "postgresql+psycopg://" + value.removeprefix("postgresql://")
+        return value
+
     @field_validator("cors_allowed_origins")
     @classmethod
     def validate_cors_origins(cls, value: str) -> str:
