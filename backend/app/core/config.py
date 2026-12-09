@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     ai_chat_rate_limit_per_minute: int = Field(default=10, ge=1, le=120)
     auth_rate_limit_per_minute: int = Field(default=10, ge=1, le=120)
     cors_allowed_origins: str = "http://localhost:5173"
+    admin_emails: str = ""
 
     @field_validator("cors_allowed_origins")
     @classmethod
@@ -45,6 +46,10 @@ class Settings(BaseSettings):
     @property
     def cors_origins(self) -> list[str]:
         return self.cors_allowed_origins.split(",")
+
+    @property
+    def admin_email_set(self) -> set[str]:
+        return {email.strip().casefold() for email in self.admin_emails.split(",") if email.strip()}
 
     model_config = SettingsConfigDict(
         env_file=REPO_ROOT / ".env",

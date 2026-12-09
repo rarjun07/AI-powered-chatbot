@@ -51,6 +51,7 @@ Foreign keys connect conversations to users and messages to conversations with c
 | GET/PUT | `/api/preferences` | Read or update assistant name and theme | Day 9 |
 | PATCH | `/api/conversations/{conversation_id}` | Set casual, professional, or creative response category | Day 9 |
 | PUT | `/api/conversations/{conversation_id}/messages/{message_id}/feedback` | Save an assistant response rating and optional feedback | Day 9 |
+| GET | `/api/admin/analytics?days={7..30}` | Aggregate usage, response performance, cache, and ratings for admins | Day 11 |
 
 ## Day-by-day checkpoints
 
@@ -66,7 +67,7 @@ The mentor guide's sequence is retained, with its implementation choices adapted
 8. **Real-time chat:** add an authenticated WebSocket for live message turns, with HTTP fallback when the socket cannot be opened.
 9. **Personalization:** persist assistant name and theme preferences, save 1–5 ratings on assistant responses, and add casual/professional/creative conversation categories that guide response tone.
 10. **Security and performance:** explicit configurable CORS origins, WebSocket origin checks, auth attempt limits, private cache headers, bounded account-scoped AI response caching, and a category history index.
-11. **Admin analytics:** basic usage and performance view, if project scope permits.
+11. **Admin analytics:** admin-email allowlist protects aggregate usage, engagement, AI latency, cache, and ratings dashboard.
 12. **Final QA:** cross-browser checks and fixes.
 13. **Deployment:** choose hosting and deploy frontend, API, and PostgreSQL.
 14. **Documentation and next steps:** setup/API docs and future enhancements.

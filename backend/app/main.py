@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.api import auth, conversations, personalization, websocket
+from app.api import admin, auth, conversations, personalization, websocket
 from app.core.config import get_settings
 
 app = FastAPI(
@@ -34,6 +34,7 @@ async def add_security_headers(request: Request, call_next):
 
 api_router = APIRouter()
 api_router.include_router(auth.router)
+api_router.include_router(admin.router)
 api_router.include_router(conversations.router)
 api_router.include_router(personalization.router)
 app.include_router(api_router, prefix="/api")

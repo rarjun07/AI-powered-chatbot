@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import AdminDashboard from './AdminDashboard.jsx';
 import { api } from './api.js';
 
 function formatDate(value) {
@@ -69,6 +70,7 @@ export default function ChatWorkspace({ token, user, onLogout }) {
   });
   const [preferenceDraft, setPreferenceDraft] = useState(preferences);
   const [isSavingPreferences, setIsSavingPreferences] = useState(false);
+  const [showAnalytics, setShowAnalytics] = useState(false);
   const transcriptRef = useRef(null);
   const historyRequestId = useRef(0);
   const scrollAnchorRef = useRef(null);
@@ -363,6 +365,7 @@ export default function ChatWorkspace({ token, user, onLogout }) {
   }, [messages, isSending]);
 
   function startNewConversation() {
+    setShowAnalytics(false);
     disconnectLiveSocket();
     historyRequestId.current += 1;
     setIsLoadingHistory(false);
@@ -375,6 +378,7 @@ export default function ChatWorkspace({ token, user, onLogout }) {
   }
 
   async function openConversation(conversation) {
+    setShowAnalytics(false);
     disconnectLiveSocket();
     const requestId = ++historyRequestId.current;
     setError('');
@@ -525,6 +529,11 @@ export default function ChatWorkspace({ token, user, onLogout }) {
         <button className="new-chat-button" disabled={isSending || isLoadingOlder} onClick={startNewConversation} type="button">
           <span aria-hidden="true">＋</span> New conversation
         </button>
+        {user.is_admin && (
+          <button className="admin-nav-button" onClick={() => setShowAnalytics(true)} type="button">
+            <span aria-hidden="true">▥</span> Usage analytics
+          </button>
+        )}
         <div className="sidebar-section-title">YOUR CHATS</div>
         <div className="conversation-list" aria-label="Your conversations">
           {isLoadingHistory && conversations.length === 0 && <p className="sidebar-empty">Loading conversations…</p>}
@@ -552,8 +561,10 @@ export default function ChatWorkspace({ token, user, onLogout }) {
 
       <section className="chat-main" aria-label="Chat">
         <header className="chat-header">
-          <div><span className="online-indicator" /> <strong>{activeTitle}</strong></div>
-          <div className="chat-header-actions">
+          <div><span className="online-indicator" /> <strong>{showAnalytics ? 'Usage analytics' : activeTitle}</strong></div>
+          {showAnalytics ? (
+            <button className="analytics-back-button" onClick={() => setShowAnalytics(false)} type="button">Back to chat</button>
+          ) : <div className="chat-header-actions">
             <label className="category-control">Category
               <select aria-label="Chat category" onChange={(event) => void changeCategory(event.target.value)} value={category}>
                 <option value="casual">Casual</option>
@@ -579,9 +590,10 @@ export default function ChatWorkspace({ token, user, onLogout }) {
               </form>
             </details>
             <span aria-live="polite" className={`live-badge live-${liveStatus}`} role="status"><span />{liveStatus === 'live' ? 'LIVE' : liveStatus === 'connecting' ? 'CONNECTING' : 'HTTP FALLBACK'}</span>
-          </div>
+          </div>}
         </header>
 
+        {showAnalytics ? <AdminDashboard token={token} /> : <>
         <div className="transcript" ref={transcriptRef} role="log" aria-live="polite" aria-relevant="additions text">
           {hasOlderMessages && !isLoadingHistory && (
             <button className="load-older-button" disabled={isLoadingOlder || isSending} onClick={() => void loadOlderMessages()} type="button">
@@ -626,6 +638,7 @@ export default function ChatWorkspace({ token, user, onLogout }) {
           </div>
         </form>
         <p className="privacy-note">Nova can make mistakes. Check important information.</p>
+        </>}
       </section>
     </main>
   );

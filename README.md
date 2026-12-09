@@ -57,6 +57,7 @@ The chat screen can create conversations, load saved conversation messages, and 
 - `GET/PUT /api/preferences` — load and save the assistant name and light/dark theme
 - `PATCH /api/conversations/{id}` — set a conversation category (`casual`, `professional`, or `creative`)
 - `PUT /api/conversations/{id}/messages/{message_id}/feedback` — save a 1–5 assistant response rating and optional feedback
+- `GET /api/admin/analytics?days=7` — aggregate user activity, chat engagement, response time, cache, and rating metrics (admin only)
 
 Passwords are stored as Argon2 hashes. Access tokens are signed JWTs and expire after 60 minutes by default. Conversations and messages are scoped to their owner.
 
@@ -65,6 +66,10 @@ The chat endpoint uses up to the latest 20 saved messages as context, limits eac
 ## Day 10 security and performance
 
 Set `CORS_ALLOWED_ORIGINS` to a comma-separated list of trusted frontend origins. Wildcard origins are rejected while credentialed requests are enabled. Login and registration are limited to 10 requests per client IP per minute by default. The API sends private no-store cache headers; identical AI prompts are cached for 60 seconds per account and model in bounded process memory. Conversation category filters use the Day 10 index. The authentication limiter and AI cache are process-local, so use a shared store when running multiple workers.
+
+## Day 11 admin analytics
+
+Set `ADMIN_EMAILS` to a comma-separated list of trusted account email addresses, then sign in again to receive the admin capability in the account response. The Usage analytics button appears for those accounts. The dashboard reports aggregate counts only; it does not expose message text or account emails. It includes daily activity, active users, uncached AI response time, cache hits, and response ratings.
 
 ## Day 9 personalization
 

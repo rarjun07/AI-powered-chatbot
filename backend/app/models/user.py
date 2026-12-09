@@ -1,15 +1,19 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, String, Uuid, func
+from sqlalchemy import CheckConstraint, DateTime, Index, String, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+from app.core.config import get_settings
 
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (CheckConstraint("theme_mode IN ('light', 'dark')", name="ck_users_theme_mode"),)
+    __table_args__ = (
+        CheckConstraint("theme_mode IN ('light', 'dark')", name="ck_users_theme_mode"),
+        Index("ix_users_created_at", "created_at"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     email: Mapped[str] = mapped_column(String(320), unique=True, nullable=False)
@@ -21,3 +25,7 @@ class User(Base):
     conversations: Mapped[list["Conversation"]] = relationship(
         back_populates="owner", cascade="all, delete-orphan"
     )
+
+    @property
+    def is_admin(self) -> bool:
+        return self.email.casefold() in get_settings().admin_email_set

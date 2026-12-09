@@ -14,3 +14,4 @@ class UserRead(ORMModel):
     created_at: datetime
     preferred_chatbot_name: str = "Nova"
     theme_mode: str = "light"
+    is_admin: bool = False

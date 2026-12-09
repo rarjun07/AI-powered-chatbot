@@ -38,6 +38,9 @@ export const api = {
   authenticate(mode, credentials) {
     return request(`/auth/${mode}`, { method: 'POST', body: credentials });
   },
+  getAdminAnalytics(token, days = 7) {
+    return request(`/admin/analytics?days=${days}`, { token });
+  },
   liveConversationUrl(id) {
     const websocketBase = API_BASE_URL.replace(/^http:/, 'ws:').replace(/^https:/, 'wss:');
     return `${websocketBase}/conversations/${id}/live`;

@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from time import perf_counter
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -64,6 +65,7 @@ def create_chat_turn(
     ]
 
     settings = get_settings()
+    response_started = perf_counter()
     cached_reply = response_cache.get(user_id, settings.openai_model, model_input)
     try:
         reply = cached_reply if cached_reply is not None else generate_reply(model_input)
@@ -90,6 +92,7 @@ def create_chat_turn(
         ) from None
     if cached_reply is None:
         response_cache.put(user_id, settings.openai_model, model_input, reply)
+    response_time_ms = max(0, round((perf_counter() - response_started) * 1000))
 
     turn_started_at = datetime.now(timezone.utc)
     user_message = Message(
@@ -102,6 +105,8 @@ def create_chat_turn(
         conversation_id=conversation.id,
         role="assistant",
         content=reply,
+        response_time_ms=response_time_ms,
+        served_from_cache=cached_reply is not None,
         created_at=turn_started_at + timedelta(microseconds=1),
     )
     conversation.updated_at = turn_started_at + timedelta(microseconds=1)
