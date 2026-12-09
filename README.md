@@ -75,7 +75,7 @@ Set `ADMIN_EMAILS` to a comma-separated list of trusted account email addresses,
 
 The chat screen saves the preferred assistant name and light/dark theme to the account. Each conversation can use a casual, professional, or creative style, and assistant messages accept a 1–5 rating with optional written feedback. Apply the schema update with `alembic -c backend/alembic.ini upgrade head`.
 
-## Day 7 API checks
+## Backend API checks
 
 From the repository root, install the test dependencies and run the backend API suite:
 
@@ -84,7 +84,7 @@ backend/.venv/bin/pip install -r backend/requirements-dev.txt
 backend/.venv/bin/python -m pytest -q backend/tests
 ```
 
-The API tests use an isolated SQLite database and a mocked model response; they do not call the paid OpenAI API or modify the local PostgreSQL data.
+The API tests use an isolated SQLite database and mocked model responses; they do not call the paid OpenAI API or modify the local PostgreSQL data. Coverage includes authentication and ownership, chat persistence and paging, provider failures, rate limits, preferences, categories, response ratings, cache isolation, and admin analytics privacy.
 
 ## Daily workflow
 
