@@ -36,6 +36,9 @@ def enforce_chat_rate_limit(user_id: UUID) -> None:
             ]
             for key in stale_users:
                 _requests_by_user.pop(key, None)
+            if len(_requests_by_user) > 4096:
+                oldest_user = min(_requests_by_user, key=lambda key: _requests_by_user[key][-1])
+                _requests_by_user.pop(oldest_user, None)
 
     if retry_after:
         raise HTTPException(

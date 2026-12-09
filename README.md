@@ -50,7 +50,7 @@ The chat screen can create conversations, load saved conversation messages, and 
 - `POST /api/auth/login` — verify credentials and receive a bearer token
 - `GET /api/auth/me` — return the authenticated user
 - `POST /api/conversations` — create a conversation
-- `GET /api/conversations` — list the signed-in user's conversations
+- `GET /api/conversations?category=casual` — list the signed-in user's conversations, optionally filtered by category
 - `GET /api/conversations/{id}` — load one conversation with its messages
 - `POST /api/conversations/{id}/messages` — send a message over HTTP and receive the AI reply
 - `WS /api/conversations/{id}/live` — authenticated live channel that broadcasts saved message turns to connected clients
@@ -61,6 +61,10 @@ The chat screen can create conversations, load saved conversation messages, and 
 Passwords are stored as Argon2 hashes. Access tokens are signed JWTs and expire after 60 minutes by default. Conversations and messages are scoped to their owner.
 
 The chat endpoint uses up to the latest 20 saved messages as context, limits each account to 10 AI requests per minute, and limits provider calls to 25 seconds. The frontend allows 40 seconds for an AI request and shows a clear error for provider, database, network, and timeout failures. Conversation lists are paged (50 by default, up to 100), and conversation detail pages through messages in batches of 100 by default (up to 200). The in-memory rate limit is per backend process; use a shared store before scaling to multiple workers.
+
+## Day 10 security and performance
+
+Set `CORS_ALLOWED_ORIGINS` to a comma-separated list of trusted frontend origins. Wildcard origins are rejected while credentialed requests are enabled. Login and registration are limited to 10 requests per client IP per minute by default. The API sends private no-store cache headers; identical AI prompts are cached for 60 seconds per account and model in bounded process memory. Conversation category filters use the Day 10 index. The authentication limiter and AI cache are process-local, so use a shared store when running multiple workers.
 
 ## Day 9 personalization
 

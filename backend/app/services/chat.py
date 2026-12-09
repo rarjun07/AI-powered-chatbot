@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.rate_limit import enforce_chat_rate_limit
+from app.core.response_cache import response_cache
 from app.models.conversation import Conversation
 from app.models.message import Message
 from app.schemas.chat import ChatTurnResponse
@@ -62,8 +63,10 @@ def create_chat_turn(
         {"role": "user", "content": content},
     ]
 
+    settings = get_settings()
+    cached_reply = response_cache.get(user_id, settings.openai_model, model_input)
     try:
-        reply = generate_reply(model_input)
+        reply = cached_reply if cached_reply is not None else generate_reply(model_input)
     except AIConfigurationError:
         raise HTTPException(
             status_code=503,
@@ -85,6 +88,8 @@ def create_chat_turn(
             status_code=502,
             detail="The AI service could not complete the request. Please try again.",
         ) from None
+    if cached_reply is None:
+        response_cache.put(user_id, settings.openai_model, model_input, reply)
 
     turn_started_at = datetime.now(timezone.utc)
     user_message = Message(

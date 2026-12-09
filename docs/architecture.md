@@ -47,6 +47,7 @@ Foreign keys connect conversations to users and messages to conversations with c
 | GET | `/api/conversations/{conversation_id}` | Load a conversation and its messages | Day 2/5 |
 | POST | `/api/conversations/{conversation_id}/messages` | Submit a message, return the AI reply, and persist both messages | Day 3 |
 | WebSocket | `/api/conversations/{conversation_id}/live` | Authenticate and broadcast saved message turns to active clients | Day 8 |
+| GET | `/api/conversations?category={category}` | Filter conversation history by category | Day 10 |
 | GET/PUT | `/api/preferences` | Read or update assistant name and theme | Day 9 |
 | PATCH | `/api/conversations/{conversation_id}` | Set casual, professional, or creative response category | Day 9 |
 | PUT | `/api/conversations/{conversation_id}/messages/{message_id}/feedback` | Save an assistant response rating and optional feedback | Day 9 |
@@ -64,7 +65,7 @@ The mentor guide's sequence is retained, with its implementation choices adapted
 7. **Testing and refinement:** API integration checks cover auth, ownership, chat persistence/order, message paging, provider errors, rate limiting, and validation; React production build succeeds.
 8. **Real-time chat:** add an authenticated WebSocket for live message turns, with HTTP fallback when the socket cannot be opened.
 9. **Personalization:** persist assistant name and theme preferences, save 1–5 ratings on assistant responses, and add casual/professional/creative conversation categories that guide response tone.
-10. **Security and performance:** validation, CORS policy, authorization review, caching/indexes.
+10. **Security and performance:** explicit configurable CORS origins, WebSocket origin checks, auth attempt limits, private cache headers, bounded account-scoped AI response caching, and a category history index.
 11. **Admin analytics:** basic usage and performance view, if project scope permits.
 12. **Final QA:** cross-browser checks and fixes.
 13. **Deployment:** choose hosting and deploy frontend, API, and PostgreSQL.

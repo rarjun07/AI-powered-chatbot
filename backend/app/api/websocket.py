@@ -59,6 +59,10 @@ def run_chat_turn(user_id: UUID, conversation_id: UUID, content: str):
 
 @router.websocket("/api/conversations/{conversation_id}/live")
 async def live_conversation(websocket: WebSocket, conversation_id: UUID) -> None:
+    origin = websocket.headers.get("origin")
+    if origin and origin.rstrip("/") not in get_settings().cors_origins:
+        await websocket.close(code=4403, reason="Origin is not allowed.")
+        return
     await websocket.accept()
     try:
         try:

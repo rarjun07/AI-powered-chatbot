@@ -51,8 +51,9 @@ export const api = {
   updatePreferences(token, preferences) {
     return request('/preferences', { token, method: 'PUT', body: preferences });
   },
-  listConversations(token) {
-    return request('/conversations', { token });
+  listConversations(token, category = null) {
+    const query = category ? `?category=${encodeURIComponent(category)}` : '';
+    return request(`/conversations${query}`, { token });
   },
   getConversation(token, id, messageOffset = 0) {
     const query = messageOffset ? `?message_offset=${messageOffset}` : '';

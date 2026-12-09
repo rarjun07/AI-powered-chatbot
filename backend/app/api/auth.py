@@ -1,9 +1,10 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import CurrentUser, DatabaseSession
 from app.core.security import create_access_token, hash_password, verify_password
+from app.core.auth_rate_limit import enforce_auth_rate_limit
 from app.models.user import User
 from app.schemas.auth import AuthResponse, LoginRequest, RegisterRequest
 from app.schemas.common import UserRead
@@ -16,7 +17,8 @@ def build_auth_response(user: User) -> AuthResponse:
 
 
 @router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
-def register(payload: RegisterRequest, db: DatabaseSession) -> AuthResponse:
+def register(payload: RegisterRequest, request: Request, db: DatabaseSession) -> AuthResponse:
+    enforce_auth_rate_limit(request)
     user = User(email=str(payload.email), password_hash=hash_password(payload.password))
     db.add(user)
     try:
@@ -29,7 +31,8 @@ def register(payload: RegisterRequest, db: DatabaseSession) -> AuthResponse:
 
 
 @router.post("/login", response_model=AuthResponse)
-def login(payload: LoginRequest, db: DatabaseSession) -> AuthResponse:
+def login(payload: LoginRequest, request: Request, db: DatabaseSession) -> AuthResponse:
+    enforce_auth_rate_limit(request)
     user = db.scalar(select(User).where(User.email == str(payload.email)))
     if user is None or not verify_password(payload.password, user.password_hash):
         raise HTTPException(

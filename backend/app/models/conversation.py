@@ -11,6 +11,7 @@ class Conversation(Base):
     __tablename__ = "conversations"
     __table_args__ = (
         Index("ix_conversations_user_updated", "user_id", "updated_at"),
+        Index("ix_conversations_user_category_updated", "user_id", "category", "updated_at"),
         CheckConstraint("category IN ('casual', 'professional', 'creative')", name="ck_conversations_category"),
     )
 

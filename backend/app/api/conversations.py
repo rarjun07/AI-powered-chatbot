@@ -1,3 +1,4 @@
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, status
@@ -38,10 +39,13 @@ def list_conversations(
     db: DatabaseSession,
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
+    category: Literal["casual", "professional", "creative"] | None = None,
 ) -> list[Conversation]:
+    statement = select(Conversation).where(Conversation.user_id == user.id)
+    if category is not None:
+        statement = statement.where(Conversation.category == category)
     statement = (
-        select(Conversation)
-        .where(Conversation.user_id == user.id)
+        statement
         .order_by(Conversation.updated_at.desc(), Conversation.id.desc())
         .limit(limit)
         .offset(offset)

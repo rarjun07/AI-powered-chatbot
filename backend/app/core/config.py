@@ -1,7 +1,8 @@
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlsplit
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,6 +19,32 @@ class Settings(BaseSettings):
     openai_timeout_seconds: float = Field(default=25, gt=0, le=120)
     openai_max_output_tokens: int = Field(default=1000, ge=16, le=4000)
     ai_chat_rate_limit_per_minute: int = Field(default=10, ge=1, le=120)
+    auth_rate_limit_per_minute: int = Field(default=10, ge=1, le=120)
+    cors_allowed_origins: str = "http://localhost:5173"
+
+    @field_validator("cors_allowed_origins")
+    @classmethod
+    def validate_cors_origins(cls, value: str) -> str:
+        origins = [origin.strip().rstrip("/") for origin in value.split(",") if origin.strip()]
+        if not origins or "*" in origins:
+            raise ValueError("CORS_ALLOWED_ORIGINS must list explicit origins; wildcards are not allowed.")
+        for origin in origins:
+            parsed = urlsplit(origin)
+            if (
+                parsed.scheme not in {"http", "https"}
+                or not parsed.netloc
+                or parsed.path
+                or parsed.query
+                or parsed.fragment
+                or parsed.username
+                or parsed.password
+            ):
+                raise ValueError("Each CORS entry must be an explicit http:// or https:// origin without a path.")
+        return ",".join(origins)
+
+    @property
+    def cors_origins(self) -> list[str]:
+        return self.cors_allowed_origins.split(",")
 
     model_config = SettingsConfigDict(
         env_file=REPO_ROOT / ".env",
