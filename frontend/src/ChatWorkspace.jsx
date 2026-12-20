@@ -1,6 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import AdminDashboard from './AdminDashboard.jsx';
 import { api } from './api.js';
+import PrivacyDisclosure from './PrivacyDisclosure.jsx';
 
 function formatDate(value) {
   const date = new Date(value);
@@ -16,6 +19,37 @@ function createRequestId() {
   });
 }
 
+const markdownComponents = {
+  a({ href, title, children }) {
+    const safeHref = defaultUrlTransform(href || '');
+    if (!safeHref) return <span>{children}</span>;
+
+    const base = typeof window === 'undefined' ? 'https://localhost/' : window.location.href;
+    let url;
+    try {
+      url = new URL(safeHref, base);
+    } catch {
+      return <span>{children}</span>;
+    }
+    const external = (url.protocol === 'http:' || url.protocol === 'https:')
+      && url.origin !== new URL(base).origin;
+    return (
+      <a href={safeHref} title={title} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+        {children}
+      </a>
+    );
+  },
+  pre({ children }) {
+    return <pre aria-label="Code block" tabIndex={0}>{children}</pre>;
+  },
+  table({ children }) {
+    return <div aria-label="Scrollable table" className="markdown-table" role="region" tabIndex={0}><table>{children}</table></div>;
+  },
+  img({ alt }) {
+    return alt ? <span>{alt}</span> : null;
+  },
+};
+
 function Message({ message, assistantName, onRate }) {
   const isAssistant = message.role === 'assistant';
   return (
@@ -28,7 +62,15 @@ function Message({ message, assistantName, onRate }) {
           <strong>{isAssistant ? assistantName : 'You'}</strong>
           {message.created_at && <time dateTime={message.created_at}>{formatDate(message.created_at)}</time>}
         </div>
-        <p>{message.content}</p>
+        <div className="message-content">
+          {isAssistant ? (
+            <ReactMarkdown components={markdownComponents} remarkPlugins={[remarkGfm]} skipHtml>
+              {message.content || ''}
+            </ReactMarkdown>
+          ) : (
+            <p>{message.content}</p>
+          )}
+        </div>
         {isAssistant && (
           <div className="message-rating" aria-label={`Rate ${assistantName}'s response`}>
             <span>Helpful?</span>
@@ -594,6 +636,7 @@ export default function ChatWorkspace({ token, user, onLogout }) {
         </header>
 
         {showAnalytics ? <AdminDashboard token={token} /> : <>
+        <PrivacyDisclosure compact />
         <div className="transcript" ref={transcriptRef} role="log" aria-live="polite" aria-relevant="additions text">
           {hasOlderMessages && !isLoadingHistory && (
             <button className="load-older-button" disabled={isLoadingOlder || isSending} onClick={() => void loadOlderMessages()} type="button">

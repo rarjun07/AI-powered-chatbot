@@ -1,11 +1,10 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, Index, String, Uuid, func
+from sqlalchemy import Boolean, CheckConstraint, DateTime, Index, String, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
-from app.core.config import get_settings
 
 
 class User(Base):
@@ -20,6 +19,9 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     preferred_chatbot_name: Mapped[str] = mapped_column(String(40), nullable=False, default="Nova")
     theme_mode: Mapped[str] = mapped_column(String(10), nullable=False, default="light")
+    # Nullable so the migration leaves existing accounts untouched. New accounts
+    # are explicitly non-admin; operators grant privileges through the CLI.
+    admin_granted: Mapped[bool | None] = mapped_column(Boolean, default=False, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     conversations: Mapped[list["Conversation"]] = relationship(
@@ -28,4 +30,4 @@ class User(Base):
 
     @property
     def is_admin(self) -> bool:
-        return self.email.casefold() in get_settings().admin_email_set
+        return self.admin_granted is True

@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { api } from './api.js';
+import PrivacyDisclosure from './PrivacyDisclosure.jsx';
 
 export default function AuthScreen({ initialNotice = '', onAuthenticated }) {
   const [mode, setMode] = useState('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState(initialNotice);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isRegistering = mode === 'register';
 
@@ -15,7 +17,13 @@ export default function AuthScreen({ initialNotice = '', onAuthenticated }) {
     setIsSubmitting(true);
     try {
       const session = await api.authenticate(mode, { email, password });
-      onAuthenticated(session);
+      if (isRegistering) {
+        setMode('login');
+        setPassword('');
+        setNotice(session.detail);
+      } else {
+        onAuthenticated(session);
+      }
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -26,18 +34,20 @@ export default function AuthScreen({ initialNotice = '', onAuthenticated }) {
   function switchMode(nextMode) {
     setMode(nextMode);
     setError('');
+    setNotice('');
   }
 
   return (
     <main className="auth-shell">
       <section className="auth-card" aria-labelledby="auth-title">
         <div className="brand-mark" aria-hidden="true">✳</div>
-        <p className="eyebrow">YOUR PRIVATE AI SPACE</p>
+        <p className="eyebrow">YOUR PERSONAL AI SPACE</p>
         <h1 id="auth-title">{isRegistering ? 'Create your account' : 'Welcome back'}</h1>
         <p className="auth-subtitle">
           {isRegistering ? 'Start a conversation with your AI assistant.' : 'Sign in to pick up where your ideas begin.'}
         </p>
-        {initialNotice && <p className="auth-notice" role="status">{initialNotice}</p>}
+        {notice && <p className="auth-notice" role="status">{notice}</p>}
+        <PrivacyDisclosure />
         <form className="auth-form" onSubmit={handleSubmit}>
           <label htmlFor="email">Email address</label>
           <input
@@ -74,7 +84,6 @@ export default function AuthScreen({ initialNotice = '', onAuthenticated }) {
             {isRegistering ? 'Sign in' : 'Create an account'}
           </button>
         </p>
-        <p className="auth-note"><span aria-hidden="true">⌁</span> Your conversations are private to your account.</p>
       </section>
     </main>
   );

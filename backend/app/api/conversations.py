@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.deps import CurrentUser, DatabaseSession
+from app.db.diagnostics import log_database_failure
 from app.models.conversation import Conversation
 from app.models.message import Message
 from app.schemas.chat import ChatTurnResponse, SendMessageRequest
@@ -27,7 +28,8 @@ def create_conversation(
     try:
         db.commit()
         db.refresh(conversation)
-    except SQLAlchemyError:
+    except SQLAlchemyError as error:
+        log_database_failure("create_conversation", error)
         db.rollback()
         raise HTTPException(status_code=503, detail="The database is temporarily unavailable.") from None
     return conversation

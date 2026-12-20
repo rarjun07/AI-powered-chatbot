@@ -1,0 +1,29 @@
+name: Feature request
+description: Suggest a focused improvement to the chatbot.
+title: "[Feature]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search existing issues first. Do not include credentials, personal data, or private conversation content.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or need
+      description: What user need or limitation would this address?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the behavior you would like to see.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: What alternatives or trade-offs have you considered?
+    validations:
+      required: false

@@ -1,15 +1,32 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
+from starlette.concurrency import run_in_threadpool
 
 from app.api import admin, auth, conversations, personalization, websocket
 from app.core.config import get_settings
+from app.db.diagnostics import log_database_failure
+from app.db.session import engine
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Dispose the singleton database engine after the server drains its work."""
+    try:
+        yield
+    finally:
+        await run_in_threadpool(engine.dispose)
 
 app = FastAPI(
     title="AI-powered Chatbot API",
-    description="Backend API for the AI-powered chatbot internship project.",
+    description="API for account-protected AI conversations, saved chat history, user preferences, and administrator analytics.",
     version="0.2.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -43,6 +60,9 @@ app.include_router(websocket.router)
 
 @app.exception_handler(SQLAlchemyError)
 async def handle_database_error(request: Request, exc: SQLAlchemyError) -> JSONResponse:
+    route = request.scope.get("route")
+    operation = f"http_request:{request.method}:{getattr(route, 'path', 'unknown_route')}"
+    log_database_failure(operation, exc)
     return JSONResponse(
         status_code=503,
         content={"detail": "The database is temporarily unavailable. Please try again."},
@@ -52,4 +72,20 @@ async def handle_database_error(request: Request, exc: SQLAlchemyError) -> JSONR
 @app.get("/health", tags=["system"])
 def health_check() -> dict[str, str]:
     """Report that the API process is responding."""
+    return {"status": "ok"}
+
+
+@app.get("/ready", tags=["system"], response_model=None)
+def readiness_check() -> JSONResponse | dict[str, str]:
+    """Report whether the API can reach its database."""
+    try:
+        with engine.begin() as connection:
+            if connection.dialect.name == "postgresql":
+                # Local to this transaction: it bounds the readiness query
+                # without changing persistent database state or other requests.
+                connection.execute(text("SET LOCAL statement_timeout = '3000ms'"))
+            connection.execute(text("SELECT 1"))
+    except SQLAlchemyError as error:
+        log_database_failure("readiness_check", error)
+        return JSONResponse(status_code=503, content={"status": "not_ready"})
     return {"status": "ok"}

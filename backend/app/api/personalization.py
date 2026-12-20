@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.deps import CurrentUser, DatabaseSession
+from app.db.diagnostics import log_database_failure
 from app.models.conversation import Conversation
 from app.models.message import Message
 from app.models.user import User
@@ -35,7 +36,8 @@ def update_preferences(
     try:
         db.commit()
         db.refresh(user)
-    except SQLAlchemyError:
+    except SQLAlchemyError as error:
+        log_database_failure("update_preferences", error)
         db.rollback()
         raise HTTPException(status_code=503, detail="The database is temporarily unavailable.") from None
     return UserRead.model_validate(user)
@@ -59,7 +61,8 @@ def update_conversation_category(
     conversation.category = payload.category
     try:
         db.commit()
-    except SQLAlchemyError:
+    except SQLAlchemyError as error:
+        log_database_failure("update_conversation_category", error)
         db.rollback()
         raise HTTPException(status_code=503, detail="The database is temporarily unavailable.") from None
     return ConversationCategoryUpdate(category=conversation.category)
@@ -90,7 +93,8 @@ def rate_assistant_message(
     try:
         db.commit()
         db.refresh(message)
-    except SQLAlchemyError:
+    except SQLAlchemyError as error:
+        log_database_failure("rate_assistant_message", error)
         db.rollback()
         raise HTTPException(status_code=503, detail="The database is temporarily unavailable.") from None
     return MessageRead.model_validate(message)

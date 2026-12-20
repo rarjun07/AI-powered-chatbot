@@ -14,6 +14,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.deps import get_user_from_token
 from app.core.config import get_settings
+from app.db.diagnostics import log_database_failure
 from app.db.session import SessionLocal
 from app.models.conversation import Conversation
 from app.schemas.chat import SendLiveMessageRequest
@@ -57,6 +58,21 @@ def run_chat_turn(user_id: UUID, conversation_id: UUID, content: str):
         return create_chat_turn(db, user_id, conversation_id, content)
 
 
+def verify_conversation_access(token: str, conversation_id: UUID) -> UUID:
+    """Authenticate and authorize a socket while owning a short-lived DB session."""
+    with SessionLocal() as db:
+        user = get_user_from_token(token, db)
+        conversation = db.scalar(
+            select(Conversation.id).where(
+                Conversation.id == conversation_id,
+                Conversation.user_id == user.id,
+            )
+        )
+        if conversation is None:
+            raise HTTPException(status_code=403, detail="Conversation access denied.")
+        return user.id
+
+
 @router.websocket("/api/conversations/{conversation_id}/live")
 async def live_conversation(websocket: WebSocket, conversation_id: UUID) -> None:
     origin = websocket.headers.get("origin")
@@ -79,22 +95,18 @@ async def live_conversation(websocket: WebSocket, conversation_id: UUID) -> None
             await websocket.close(code=4401, reason="Authentication is required.")
             return
 
-        with SessionLocal() as db:
-            try:
-                user = get_user_from_token(token, db)
-            except HTTPException:
+        try:
+            user_id = await run_in_threadpool(verify_conversation_access, token, conversation_id)
+        except HTTPException as error:
+            if error.status_code == 401:
                 await websocket.close(code=4401, reason="Invalid or expired token.")
-                return
-            conversation = db.scalar(
-                select(Conversation.id).where(
-                    Conversation.id == conversation_id,
-                    Conversation.user_id == user.id,
-                )
-            )
-            if conversation is None:
+            else:
                 await websocket.close(code=4403, reason="Conversation access denied.")
-                return
-            user_id = user.id
+            return
+        except SQLAlchemyError as error:
+            log_database_failure("websocket_authentication", error)
+            await websocket.close(code=1013, reason="Database temporarily unavailable.")
+            return
 
         settings = get_settings()
         token_payload = jwt.decode(
@@ -142,7 +154,8 @@ async def live_conversation(websocket: WebSocket, conversation_id: UUID) -> None
                     }
                 )
                 continue
-            except SQLAlchemyError:
+            except SQLAlchemyError as error:
+                log_database_failure("websocket_chat_turn", error)
                 await websocket.send_json(
                     {"type": "error", "status": 503, "detail": "The database is temporarily unavailable."}
                 )
